@@ -5,6 +5,10 @@ import json
 import random
 import time
 from threading import Thread
+from core.theme import (
+    BG_PLAYER, BG_CARD_ALT, BG_HOVER, ACCENT, ACCENT_HOVER, ACCENT_TEXT,
+    GREEN, RED, YELLOW, FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY,
+)
 
 # Try VLC
 try:
@@ -33,8 +37,8 @@ class _NullDiscord:
 class PlayerWidget(ctk.CTkFrame):
     """Audio player widget with playback controls."""
     
-    def __init__(self, parent, bg_color="#252526", **kwargs):
-        super().__init__(parent, fg_color=bg_color, corner_radius=0, height=90, **kwargs)
+    def __init__(self, parent, bg_color=BG_PLAYER, **kwargs):
+        super().__init__(parent, fg_color=bg_color, corner_radius=0, height=92, **kwargs)
         
         # VLC Setup
         # libvlc writes plugin-loader chatter (stale plugins.dat, missing optional
@@ -144,41 +148,44 @@ class PlayerWidget(ctk.CTkFrame):
         super().destroy()
 
     def _create_widgets(self):
-        # Spotify-style layout: Main bar on top, slim seeker at bottom
+        # 顶部 1px 精致分割线
+        ctk.CTkFrame(self, height=1, fg_color=BORDER).pack(fill="x", side="top")
 
         # Main Bar (fills most of the player height)
         self.bar = ctk.CTkFrame(self, fg_color="transparent")
-        self.bar.pack(fill="both", expand=True, padx=15, pady=(8, 2))
+        self.bar.pack(fill="both", expand=True, padx=18, pady=(8, 2))
 
-        # 3-column layout: Info (expand) | Controls (fixed) | Right (fixed)
         self.bar.grid_columnconfigure(0, weight=1)
         self.bar.grid_columnconfigure(1, weight=1)
         self.bar.grid_columnconfigure(2, weight=1)
 
         # --- Left: Album Art + Track Info ---
         self.info_frame = ctk.CTkFrame(self.bar, fg_color="transparent")
-        self.info_frame.grid(row=0, column=0, sticky="w", padx=(5, 10))
+        self.info_frame.grid(row=0, column=0, sticky="w", padx=(4, 10))
 
-        # Album Art (56x56, rounded)
-        self.album_art_label = ctk.CTkLabel(self.info_frame, text="🎵",
-                                            width=56, height=56,
-                                            fg_color="#2d2d30", corner_radius=6,
-                                            font=("Segoe UI", 20))
+        self.album_art_label = ctk.CTkLabel(
+            self.info_frame, text="♫", width=54, height=54,
+            fg_color=BG_CARD_ALT, text_color=ACCENT_TEXT, corner_radius=10,
+            font=(FONT_FAMILY, 20),
+        )
         self.album_art_label.pack(side="left", padx=(0, 12))
 
-        # Text info (title + artist stacked)
         self.text_frame = ctk.CTkFrame(self.info_frame, fg_color="transparent")
         self.text_frame.pack(side="left", fill="y", pady=4)
 
-        self.title_label = ctk.CTkLabel(self.text_frame, text="Ready",
-                                        font=("Segoe UI", 14, "bold"),
-                                        text_color="#FFFFFF", anchor="w")
+        self.title_label = ctk.CTkLabel(
+            self.text_frame, text="准备就绪",
+            font=(FONT_FAMILY, 13, "bold"),
+            text_color=FG_PRIMARY, anchor="w",
+        )
         self.title_label.pack(anchor="w")
 
-        self.artist_label = ctk.CTkLabel(self.text_frame, text="Select a song",
-                                         font=("Segoe UI", 12),
-                                         text_color="#9aa0a6", anchor="w")
-        self.artist_label.pack(anchor="w")
+        self.artist_label = ctk.CTkLabel(
+            self.text_frame, text="选择一首歌曲开始播放",
+            font=(FONT_FAMILY, 11),
+            text_color=FG_SECONDARY, anchor="w",
+        )
+        self.artist_label.pack(anchor="w", pady=(2, 0))
 
         # --- Center: Playback Controls ---
         self.center_wrapper = ctk.CTkFrame(self.bar, fg_color="transparent")
@@ -187,93 +194,105 @@ class PlayerWidget(ctk.CTkFrame):
         self.controls_frame = ctk.CTkFrame(self.center_wrapper, fg_color="transparent")
         self.controls_frame.pack()
 
-        # Shuffle
-        self.shuffle_btn = ctk.CTkButton(self.controls_frame, text="🔀", width=32,
-                                         fg_color="transparent", text_color="#9aa0a6",
-                                         hover_color="#2a2a2b", command=self.toggle_shuffle)
+        self.shuffle_btn = ctk.CTkButton(
+            self.controls_frame, text="🔀", width=34, height=34, corner_radius=17,
+            fg_color="transparent", text_color=FG_SECONDARY,
+            hover_color=BG_HOVER, command=self.toggle_shuffle,
+        )
         self.shuffle_btn.pack(side="left", padx=3)
 
-        # Previous
-        self.prev_btn = ctk.CTkButton(self.controls_frame, text="⏮", width=36,
-                                      fg_color="transparent", text_color="#FFFFFF",
-                                      hover_color="#2a2a2b", font=("Segoe UI", 18),
-                                      command=self.previous_song)
+        self.prev_btn = ctk.CTkButton(
+            self.controls_frame, text="⏮", width=36, height=36, corner_radius=18,
+            fg_color="transparent", text_color=FG_PRIMARY,
+            hover_color=BG_HOVER, font=(FONT_FAMILY, 16),
+            command=self.previous_song,
+        )
         self.prev_btn.pack(side="left", padx=3)
 
-        # Play/Pause (circular purple button)
-        self.play_btn = ctk.CTkButton(self.controls_frame, text="▶", width=42, height=42,
-                                      corner_radius=21, fg_color="#5c8bc4",
-                                      text_color="white", hover_color="#3f6a9e",
-                                      font=("Segoe UI", 20), command=self.toggle_playback)
-        self.play_btn.pack(side="left", padx=8)
+        self.play_btn = ctk.CTkButton(
+            self.controls_frame, text="▶", width=44, height=44,
+            corner_radius=22, fg_color=ACCENT,
+            text_color="white", hover_color=ACCENT_HOVER,
+            font=(FONT_FAMILY, 18), command=self.toggle_playback,
+        )
+        self.play_btn.pack(side="left", padx=10)
 
-        # Next
-        self.next_btn = ctk.CTkButton(self.controls_frame, text="⏭", width=36,
-                                      fg_color="transparent", text_color="#FFFFFF",
-                                      hover_color="#2a2a2b", font=("Segoe UI", 18),
-                                      command=self.next_song)
+        self.next_btn = ctk.CTkButton(
+            self.controls_frame, text="⏭", width=36, height=36, corner_radius=18,
+            fg_color="transparent", text_color=FG_PRIMARY,
+            hover_color=BG_HOVER, font=(FONT_FAMILY, 16),
+            command=self.next_song,
+        )
         self.next_btn.pack(side="left", padx=3)
 
-        # Repeat
-        self.repeat_btn = ctk.CTkButton(self.controls_frame, text="🔁", width=32,
-                                        fg_color="transparent", text_color="#9aa0a6",
-                                        hover_color="#2a2a2b", command=self.toggle_repeat)
+        self.repeat_btn = ctk.CTkButton(
+            self.controls_frame, text="🔁", width=34, height=34, corner_radius=17,
+            fg_color="transparent", text_color=FG_SECONDARY,
+            hover_color=BG_HOVER, command=self.toggle_repeat,
+        )
         self.repeat_btn.pack(side="left", padx=3)
 
         # --- Right: Volume, Tags, Utility Icons ---
         self.right_frame = ctk.CTkFrame(self.bar, fg_color="transparent")
-        self.right_frame.grid(row=0, column=2, sticky="e", padx=(10, 5))
+        self.right_frame.grid(row=0, column=2, sticky="e", padx=(10, 4))
 
-        # Tags (keep/trash/star)
         self.tag_btns = {}
-        tags = [("👍", "keep", "#66bb6a"), ("🗑️", "trash", "#f44336"), ("⭐", "star", "#ffa726")]
+        tags = [("👍", "keep", GREEN), ("🗑", "trash", RED), ("⭐", "star", YELLOW)]
 
         for icon, tag, color in tags:
-            btn = ctk.CTkButton(self.right_frame, text=icon, width=30,
-                                fg_color="transparent", hover_color="#2a2a2b",
-                                command=lambda t=tag: self.toggle_tag(t))
+            btn = ctk.CTkButton(
+                self.right_frame, text=icon, width=30, height=30, corner_radius=8,
+                fg_color="transparent", hover_color=BG_HOVER,
+                command=lambda t=tag: self.toggle_tag(t),
+            )
             btn.pack(side="left", padx=1)
             self.tag_btns[tag] = (btn, color)
 
-        # Time label
-        self.time_label = ctk.CTkLabel(self.right_frame, text="0:00 / 0:00",
-                                       text_color="#9aa0a6", font=("Segoe UI", 11))
+        self.time_label = ctk.CTkLabel(
+            self.right_frame, text="0:00 / 0:00",
+            text_color=FG_SECONDARY, font=(FONT_FAMILY, 11),
+        )
         self.time_label.pack(side="left", padx=(10, 8))
 
-        # Lyrics button
-        self.lyrics_btn = ctk.CTkButton(self.right_frame, text="🎤", width=28,
-                                        fg_color="transparent", hover_color="#2a2a2b",
-                                        command=self.toggle_lyrics)
+        self.lyrics_btn = ctk.CTkButton(
+            self.right_frame, text="🎤", width=30, height=30, corner_radius=8,
+            fg_color="transparent", hover_color=BG_HOVER,
+            command=self.toggle_lyrics,
+        )
         self.lyrics_btn.pack(side="left", padx=2)
 
-        # Mini Mode
-        self.mini_btn = ctk.CTkButton(self.right_frame, text="⤢", width=28,
-                                     fg_color="transparent", hover_color="#2a2a2b",
-                                     command=self.toggle_mini_mode)
+        self.mini_btn = ctk.CTkButton(
+            self.right_frame, text="⤢", width=30, height=30, corner_radius=8,
+            fg_color="transparent", hover_color=BG_HOVER,
+            command=self.toggle_mini_mode,
+        )
         self.mini_btn.pack(side="left", padx=2)
 
-        # Volume
-        self.vol_icon = ctk.CTkLabel(self.right_frame, text="🔊",
-                                     font=("Segoe UI", 12))
+        self.vol_icon = ctk.CTkLabel(self.right_frame, text="🔊", font=(FONT_FAMILY, 12))
         self.vol_icon.pack(side="left", padx=(8, 2))
 
-        self.volume_slider = ctk.CTkSlider(self.right_frame, from_=0, to=100, width=90,
-                                           progress_color="#5c8bc4",
-                                           button_color="#FFFFFF", button_hover_color="#9aa0a6",
-                                           command=self.on_volume_change)
+        self.volume_slider = ctk.CTkSlider(
+            self.right_frame, from_=0, to=100, width=90,
+            progress_color=ACCENT,
+            button_color="#FFFFFF", button_hover_color=ACCENT_TEXT,
+            fg_color=BORDER,
+            command=self.on_volume_change,
+        )
         self.volume_slider.set(70)
-        self.volume_slider.pack(side="left", padx=(0, 5))
+        self.volume_slider.pack(side="left", padx=(0, 4))
 
         if self.player:
             self.player.audio_set_volume(70)
 
         # --- Bottom: Slim Progress Bar ---
         self.seek_var = ctk.DoubleVar(value=0)
-        self.seeker = ctk.CTkSlider(self, from_=0, to=100, variable=self.seek_var,
-                                    command=self.on_seek, height=4,
-                                    progress_color="#5c8bc4", button_color="#5c8bc4",
-                                    button_hover_color="#3f6a9e",
-                                    fg_color="#3a3a3d")
+        self.seeker = ctk.CTkSlider(
+            self, from_=0, to=100, variable=self.seek_var,
+            command=self.on_seek, height=5,
+            progress_color=ACCENT, button_color=ACCENT,
+            button_hover_color=ACCENT_HOVER,
+            fg_color=BORDER,
+        )
         self.seeker.pack(fill="x", padx=0, pady=(0, 0), side="bottom")
 
     # --- Logic ---
@@ -615,11 +634,11 @@ class PlayerWidget(ctk.CTkFrame):
 
     def toggle_shuffle(self):
         self.shuffle_mode = not self.shuffle_mode
-        self.shuffle_btn.configure(text_color="#5c8bc4" if self.shuffle_mode else "gray")
+        self.shuffle_btn.configure(text_color=ACCENT if self.shuffle_mode else FG_SECONDARY)
 
     def toggle_repeat(self):
         self.repeat_mode = (self.repeat_mode + 1) % 3
-        colors = ["gray", "#5c8bc4", "#82a9d6"]
+        colors = [FG_SECONDARY, ACCENT, ACCENT_TEXT]
         texts = ["🔁", "🔁", "🔂"]
         self.repeat_btn.configure(text=texts[self.repeat_mode], text_color=colors[self.repeat_mode])
 

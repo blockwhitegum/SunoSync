@@ -4,114 +4,176 @@ import datetime
 import customtkinter as ctk
 from ui.widgets import CollapsibleCard
 from ui.layouts import create_settings_card
+from core.theme import (
+    BG_CARD, BG_INPUT, BG_HOVER, ACCENT, ACCENT_HOVER, PILL_BG,
+    FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY,
+)
+
 
 class SettingsTab(ctk.CTkFrame):
-    """
-    Global Application Settings View.
-    """
+    """全局偏好设置视图。"""
+
     def __init__(self, parent, config_manager, manifest=None, **kwargs):
         super().__init__(parent, fg_color="transparent", **kwargs)
         self.config_manager = config_manager
         self.manifest = manifest
-        self.card_bg = "#2d2d30"
+        self.card_bg = BG_CARD
 
-        # UI Setup
         self._setup_layout()
         self.load_settings()
 
     def _setup_layout(self):
-        # Title
-        title = ctk.CTkLabel(self, text="Settings", font=("Segoe UI", 24, "bold"))
-        title.pack(anchor="w", padx=20, pady=(20, 10))
-        
-        # Scrollable container
+        # 顶部标题
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.pack(fill="x", padx=22, pady=(16, 8))
+
+        ctk.CTkLabel(
+            header,
+            text="偏好设置",
+            font=(FONT_FAMILY, 24, "bold"),
+            text_color=FG_PRIMARY,
+        ).pack(side="left")
+
+        self.save_btn = ctk.CTkButton(
+            header,
+            text="💾 保存设置",
+            command=self.save_settings,
+            width=128,
+            height=36,
+            corner_radius=10,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color="#FFFFFF",
+            font=(FONT_FAMILY, 13, "bold"),
+        )
+        self.save_btn.pack(side="right")
+
+        # 滚动容器
         self.container = ctk.CTkScrollableFrame(self, fg_color="transparent")
-        self.container.pack(fill="both", expand=True, padx=10, pady=10)
-        
-        # Use Layout Helper for common settings
-        # We need to simulate 'app' object interface expected by create_settings_card
-        # So we initialize the variables it expects
+        self.container.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+
         self.init_variables()
-        
+
         base_path = os.getcwd()
         self.settings_card = create_settings_card(self.container, self, base_path)
-        
-        # Add a Save Button/Indicator?
-        # create_settings_card binds vars to nothing (it just uses them). 
-        # We need to bind them to save_config.
-        
 
-        
-        self.app_card = CollapsibleCard(self.container, title="Application", collapsed=False)
-        self.app_card.pack(fill="x", pady=10)
-        
+        # --- 应用常规设置 ---
+        self.app_card = CollapsibleCard(
+            self.container, title="常规设置", bg_color=BG_CARD, corner_radius=12, padding=14, collapsed=False
+        )
+        self.app_card.pack(fill="x", pady=(0, 12))
+
         self.disable_sounds_var = ctk.BooleanVar(value=False)
-        s = ctk.CTkSwitch(self.app_card.body, text="Disable Notification Sounds", variable=self.disable_sounds_var)
-        s.pack(anchor="w", padx=10, pady=10)
+        ctk.CTkSwitch(
+            self.app_card.body,
+            text="关闭下载完成提示音",
+            variable=self.disable_sounds_var,
+            font=(FONT_FAMILY, 12),
+            text_color=FG_PRIMARY,
+            progress_color=ACCENT,
+        ).pack(anchor="w", padx=8, pady=8)
 
-        # --- Scan Settings ---
-        self.scan_card = CollapsibleCard(self.container, title="Scan Configuration", collapsed=False)
-        self.scan_card.pack(fill="x", pady=10)
-        
-        # Grid layout for scan settings
+        # --- 扫描参数设置 ---
+        self.scan_card = CollapsibleCard(
+            self.container, title="扫描与抓取参数", bg_color=BG_CARD, corner_radius=12, padding=14, collapsed=False
+        )
+        self.scan_card.pack(fill="x", pady=(0, 12))
+
         scan_inner = ctk.CTkFrame(self.scan_card.body, fg_color="transparent")
-        scan_inner.pack(fill="x", padx=10, pady=5)
-        
-        def add_scan_row(row, label, var, hint):
-            ctk.CTkLabel(scan_inner, text=label, width=120, anchor="w").grid(row=row, column=0, pady=5, sticky="w")
-            ctk.CTkEntry(scan_inner, textvariable=var, width=80).grid(row=row, column=1, pady=5, sticky="w", padx=10)
-            ctk.CTkLabel(scan_inner, text=hint, text_color="gray", font=("Segoe UI", 11)).grid(row=row, column=2, pady=5, sticky="w")
-            
-        add_scan_row(0, "Speed (Delay):", self.scan_speed_var, "Seconds between API requests (0.5s default)")
-        add_scan_row(1, "Start Page:", self.scan_start_var, "Library page to start scanning from")
-        add_scan_row(2, "Max Pages:", self.scan_max_var, "Limit number of pages to scan (0 = Unlimited)")
-        
-        # Trashed Songs UI lives in its own "Ignored" sidebar tab now.
+        scan_inner.pack(fill="x", padx=8, pady=4)
 
-        # --- Maintenance & Debugging ---
-        self.maint_card = CollapsibleCard(self.container, title="Maintenance & Debugging", collapsed=False)
-        self.maint_card.pack(fill="x", pady=10)
-        
-        # 1. Force Rescan
+        def add_scan_row(row, label, var, hint):
+            ctk.CTkLabel(
+                scan_inner, text=label, width=110, anchor="w", font=(FONT_FAMILY, 12), text_color=FG_PRIMARY
+            ).grid(row=row, column=0, pady=6, sticky="w")
+            ctk.CTkEntry(
+                scan_inner, textvariable=var, width=84, height=32, corner_radius=8,
+                fg_color=BG_INPUT, border_color=BORDER, text_color=FG_PRIMARY, font=(FONT_FAMILY, 12),
+            ).grid(row=row, column=1, pady=6, sticky="w", padx=12)
+            ctk.CTkLabel(
+                scan_inner, text=hint, text_color=FG_MUTED, font=(FONT_FAMILY, 11)
+            ).grid(row=row, column=2, pady=6, sticky="w")
+
+        add_scan_row(0, "请求间隔 (秒)：", self.scan_speed_var, "每次 API 请求之间的延迟（默认 0.5 秒）")
+        add_scan_row(1, "起始页码：", self.scan_start_var, "从第几页开始扫描你的 Suno 曲库")
+        add_scan_row(2, "最大页数：", self.scan_max_var, "限制最多扫描的页数（0 表示不限制）")
+
+        # --- 维护与调试 ---
+        self.maint_card = CollapsibleCard(
+            self.container, title="维护与调试工具", bg_color=BG_CARD, corner_radius=12, padding=14, collapsed=False
+        )
+        self.maint_card.pack(fill="x", pady=(0, 12))
+
         self.force_rescan_var = ctk.BooleanVar(value=False)
         rescan_frame = ctk.CTkFrame(self.maint_card.body, fg_color="transparent")
-        rescan_frame.pack(fill="x", padx=5, pady=5)
-        
-        ctk.CTkCheckBox(rescan_frame, text="Force Rescan", variable=self.force_rescan_var).pack(anchor="w")
-        ctk.CTkLabel(rescan_frame, text="Forces the downloader to re-check the server for every file, even if it exists locally.\nUseful if downloads were interrupted or files are corrupted.", 
-                     text_color="gray", font=("Segoe UI", 11), justify="left").pack(anchor="w", padx=28)
+        rescan_frame.pack(fill="x", padx=6, pady=6)
 
-        # 2. Clear Cache
-        cache_frame = ctk.CTkFrame(self.maint_card.body, fg_color="transparent")
-        cache_frame.pack(fill="x", padx=5, pady=10)
-        
-        ctk.CTkButton(cache_frame, text="🧹 Sweep Cache", width=120, fg_color="#3a3a3d", hover_color="#3a3a3d", 
-                      command=self.clear_cache).pack(anchor="w", padx=5)
-        ctk.CTkLabel(cache_frame, text="Clears the internal list of 'seen' songs for the current session.\nDoes not delete files. Resets the queue so you can add songs again.", 
-                     text_color="gray", font=("Segoe UI", 11), justify="left").pack(anchor="w", padx=5, pady=(2,0))
+        ctk.CTkCheckBox(
+            rescan_frame,
+            text="强制重新扫描（忽略本地缓存）",
+            variable=self.force_rescan_var,
+            font=(FONT_FAMILY, 12),
+            text_color=FG_PRIMARY,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            rescan_frame,
+            text="即使本地已存在文件，也强制重新向服务器检查。适用于下载中断或文件损坏时恢复。",
+            text_color=FG_MUTED,
+            font=(FONT_FAMILY, 11),
+            justify="left",
+        ).pack(anchor="w", padx=28, pady=(2, 0))
 
-        # 3. Debug Log
-        debug_frame = ctk.CTkFrame(self.maint_card.body, fg_color="transparent")
-        debug_frame.pack(fill="x", padx=5, pady=5)
-        
-        ctk.CTkButton(debug_frame, text="🐞 Open Debug Log", width=120, fg_color="#3a3a3d", hover_color="#3a3a3d", 
-                      command=self.open_debug).pack(anchor="w", padx=5)
-        ctk.CTkLabel(debug_frame, text="View raw internal logs and API responses.\nUseful for troubleshooting errors or reporting bugs.", 
-                     text_color="gray", font=("Segoe UI", 11), justify="left").pack(anchor="w", padx=5, pady=(2,0))
-                     
-        ctk.CTkButton(debug_frame, text="📤 Export Log File", width=120, fg_color="#3a3a3d", hover_color="#3a3a3d", 
-                      command=self.export_log).pack(anchor="w", padx=5, pady=(10, 0))
-        ctk.CTkLabel(debug_frame, text="Save the 'debug.log' file to share with developer.", 
-                     text_color="gray", font=("Segoe UI", 11), justify="left").pack(anchor="w", padx=5, pady=(2,0))
-        
-        self.save_btn = ctk.CTkButton(self, text="Save Settings", command=self.save_settings, width=200)
-        self.save_btn.pack(pady=20)
+        # 操作按钮行
+        btn_row = ctk.CTkFrame(self.maint_card.body, fg_color="transparent")
+        btn_row.pack(fill="x", padx=6, pady=(12, 6))
+
+        ctk.CTkButton(
+            btn_row,
+            text="🧹 清空会话缓存",
+            width=140,
+            height=34,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
+            command=self.clear_cache,
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            btn_row,
+            text="🐞 查看调试日志",
+            width=140,
+            height=34,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
+            command=self.open_debug,
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            btn_row,
+            text="📤 导出日志文件",
+            width=140,
+            height=34,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
+            command=self.export_log,
+        ).pack(side="left")
 
     def init_variables(self):
-        # Variables expected by create_settings_card
         self.path_var = ctk.StringVar()
         self.path_display_var = ctk.StringVar()
-        
+        self.library_path_var = ctk.StringVar()
+        self.library_path_display_var = ctk.StringVar()
+
         self.embed_thumb_var = ctk.BooleanVar(value=True)
         self.download_wav_var = ctk.BooleanVar(value=False)
         self.organize_var = ctk.BooleanVar(value=False)
@@ -119,77 +181,62 @@ class SettingsTab(ctk.CTkFrame):
         self.track_folder_var = ctk.BooleanVar(value=False)
         self.playlist_folder_var = ctk.BooleanVar(value=False)
         self.smart_resume_var = ctk.BooleanVar(value=False)
-        
-        # Scan vars
+
         self.scan_speed_var = ctk.DoubleVar(value=0.5)
         self.scan_start_var = ctk.IntVar(value=1)
         self.scan_max_var = ctk.IntVar(value=0)
-        
-        # Dummy variables for "app" interface if needed by other components, 
-        # but create_settings_card only uses the above.
-        
+
     def browse_folder(self):
         from tkinter import filedialog
-        path = filedialog.askdirectory(initialdir=self.path_var.get(), title="Select Downloads Folder")
+        path = filedialog.askdirectory(initialdir=self.path_var.get(), title="选择下载暂存文件夹")
         if path:
             self.path_var.set(path)
             self.path_display_var.set(path)
 
     def browse_library_folder(self):
         from tkinter import filedialog
-        path = filedialog.askdirectory(initialdir=self.library_path_var.get(), title="Select Library Folder")
+        path = filedialog.askdirectory(initialdir=self.library_path_var.get(), title="选择精选曲库文件夹")
         if path:
             self.library_path_var.set(path)
             self.library_path_display_var.set(path)
-            
+
     def clear_cache(self):
-        # Access DownloaderTab logic
-        if hasattr(self.master.master, 'views') and "downloader" in self.master.master.views:
-             # self.master.master is likely the Content Area, so we need to go up to SunoSyncApp?
-             # Actually parent passed to __init__ is self.content_area. 
-             # self.master is content_area. self.master.master is SunoSyncApp.
-             # Ideally we shouldn't rely on strict hierarchy, but let's try safely.
-             try:
-                 app = self.winfo_toplevel()
-                 if hasattr(app, 'views') and "downloader" in app.views:
-                     app.views["downloader"].clear_uuid_cache()
-             except Exception as e:
-                 print(f"Error accessing downloader: {e}")
-    
+        try:
+            app = self.winfo_toplevel()
+            if hasattr(app, "views") and "downloader" in app.views:
+                app.views["downloader"].clear_uuid_cache()
+        except Exception as e:
+            print(f"Error accessing downloader: {e}")
+
     def open_debug(self):
-         try:
-             app = self.winfo_toplevel()
-             if hasattr(app, 'views') and "downloader" in app.views:
-                 app.views["downloader"].open_debug_window()
-         except Exception as e:
-             print(f"Error accessing debug: {e}")
+        try:
+            app = self.winfo_toplevel()
+            if hasattr(app, "views") and "downloader" in app.views:
+                app.views["downloader"].open_debug_window()
+        except Exception as e:
+            print(f"Error accessing debug: {e}")
 
     def export_log(self):
         from tkinter import filedialog, messagebox
-        
-        # Check if debug.log exists
         log_file = "debug.log"
         if not os.path.exists(log_file):
-            messagebox.showerror("Error", "No debug log found (debug.log missing).")
+            messagebox.showerror("错误", "未找到调试日志文件 (debug.log)。")
             return
-            
-        # timestamp for filename
+
         ts = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         default_name = f"SunoSync_Log_{ts}.txt"
-        
         target = filedialog.asksaveasfilename(
             defaultextension=".txt",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")],
+            filetypes=[("文本文件", "*.txt"), ("所有文件", "*.*")],
             initialfile=default_name,
-            title="Export Debug Log"
+            title="导出调试日志",
         )
-        
         if target:
             try:
                 shutil.copy(log_file, target)
-                messagebox.showinfo("Success", f"Log exported to:\n{target}")
+                messagebox.showinfo("导出成功", f"日志已导出至：\n{target}")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to export log: {e}")
+                messagebox.showerror("导出失败", f"导出日志出错：{e}")
 
     def load_settings(self):
         c = self.config_manager
@@ -199,7 +246,7 @@ class SettingsTab(ctk.CTkFrame):
         self.path_display_var.set(downloads)
         self.library_path_var.set(library)
         self.library_path_display_var.set(library)
-        
+
         self.embed_thumb_var.set(c.get("embed_metadata", True))
         self.download_wav_var.set(c.get("prefer_wav", False))
         self.organize_var.set(c.get("organize", False))
@@ -209,7 +256,7 @@ class SettingsTab(ctk.CTkFrame):
         self.smart_resume_var.set(c.get("smart_resume", False))
         self.disable_sounds_var.set(c.get("disable_sounds", False))
         self.force_rescan_var.set(c.get("force_rescan", False))
-        
+
         self.scan_speed_var.set(c.get("download_delay", 0.5))
         self.scan_start_var.set(c.get("start_page", 1))
         self.scan_max_var.set(c.get("max_pages", 0))
@@ -227,12 +274,11 @@ class SettingsTab(ctk.CTkFrame):
         c.set("smart_resume", self.smart_resume_var.get())
         c.set("disable_sounds", self.disable_sounds_var.get())
         c.set("force_rescan", self.force_rescan_var.get())
-        
+
         c.set("download_delay", self.scan_speed_var.get())
         c.set("start_page", self.scan_start_var.get())
         c.set("max_pages", self.scan_max_var.get())
         c.save_config()
-        
-        # Show toast
+
         from tkinter import messagebox
-        messagebox.showinfo("Saved", "Settings saved successfully.")
+        messagebox.showinfo("已保存", "偏好设置已成功保存。")

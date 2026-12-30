@@ -13,6 +13,11 @@ from ui.widgets import SongCard, EmptyStateWidget, FilterBar, FlowLayout, Dropdo
 from ui.layouts import create_token_dialog
 from core.downloader import SunoDownloader
 from ui.tooltip import ToolTip
+from core.theme import (
+    BG_DARK, BG_CARD, BG_CARD_ALT, BG_INPUT, BG_HOVER, ACCENT, ACCENT_HOVER,
+    GREEN, RED, RED_HOVER, YELLOW, PILL_BG, FG_PRIMARY, FG_SECONDARY, FG_MUTED,
+    BORDER, FONT_FAMILY, MONO_FONT,
+)
 
 # Stdout Capture for Debug Log
 class StdoutCapture:
@@ -84,7 +89,7 @@ class DownloaderTab(ctk.CTkFrame):
         self.debug_window = None
         
         # Theme Attributes
-        self.card_bg = "#252526"
+        self.card_bg = BG_CARD
         
         # Debug Log Capture
         self._stdout_capture = StdoutCapture(self)
@@ -113,142 +118,151 @@ class DownloaderTab(ctk.CTkFrame):
         # --- 1. Compact Header (Flow Layout) ---
         # "Combine Connection, Scan Settings, and Target into a single unified header"
         
-        self.header_frame = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=6, border_width=1, border_color="#252526")
-        self.header_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 5))
-        
-        # We use FlowLayout inside this styled frame
+        self.header_frame = ctk.CTkFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.header_frame.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
+
         self.header_flow = FlowLayout(self.header_frame)
-        self.header_flow.pack(fill="x", expand=True, padx=5, pady=5)
-        
-        # Helper for mini-sections
+        self.header_flow.pack(fill="x", expand=True, padx=8, pady=8)
+
         def add_section_label(parent, text):
-            l = ctk.CTkLabel(parent, text=text, font=("Segoe UI", 11, "bold"), text_color="#9aa0a6")
-            l.pack(side="left", padx=(0, 8))
-            
+            l = ctk.CTkLabel(parent, text=text, font=(FONT_FAMILY, 11, "bold"), text_color=FG_SECONDARY)
+            l.pack(side="left", padx=(0, 6))
+
         def create_group_frame():
-            f = ctk.CTkFrame(self.header_flow, fg_color="transparent")
-            return f
+            return ctk.CTkFrame(self.header_flow, fg_color="transparent")
 
-        # --- Group 1: Connection ---
+        # --- Group 1: 账号认证 ---
         conn_group = create_group_frame()
-        add_section_label(conn_group, "Suno Cookie:")
-        
-        self.token_var = ctk.StringVar()
-        self.token_entry = ctk.CTkEntry(conn_group, textvariable=self.token_var, show="●", width=120, height=24,
-                                         fg_color="#252526", border_color="#3a3a3d",
-                                         text_color="#FFFFFF", font=("Segoe UI", 11))
-        self.token_entry.pack(side="left", padx=(0, 5))
-        
-        ctk.CTkButton(conn_group, text="Get", command=self.get_token_logic, width=40, height=24, 
-                      fg_color="#3a3a3d", hover_color="#5a5a5f", font=("Segoe UI", 11),
-                      corner_radius=6).pack(side="left")
-                      
-        self.header_flow.add_widget(conn_group, padx=8, pady=4)
-        
-        # Separator
-        sep1 = ctk.CTkFrame(self.header_flow, width=1, height=20, fg_color="#3a3a3d")
-        self.header_flow.add_widget(sep1, padx=4, pady=4)
+        add_section_label(conn_group, "Suno 令牌:")
 
-        # --- Group 2: Settings ---
+        self.token_var = ctk.StringVar()
+        self.token_entry = ctk.CTkEntry(
+            conn_group, textvariable=self.token_var, show="●", width=130, height=30,
+            corner_radius=8, fg_color=BG_INPUT, border_color=BORDER,
+            text_color=FG_PRIMARY, font=(FONT_FAMILY, 11),
+        )
+        self.token_entry.pack(side="left", padx=(0, 6))
+
+        ctk.CTkButton(
+            conn_group, text="连接账号", command=self.get_token_logic, width=76, height=30,
+            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="#FFFFFF",
+            font=(FONT_FAMILY, 11, "bold"), corner_radius=8,
+        ).pack(side="left")
+
+        self.header_flow.add_widget(conn_group, padx=8, pady=4)
+
+        sep1 = ctk.CTkFrame(self.header_flow, width=1, height=24, fg_color=BORDER)
+        self.header_flow.add_widget(sep1, padx=4, pady=6)
+
+        # --- Group 2: 抓取参数 ---
         settings_group = create_group_frame()
-        
+
         self.rate_limit_var = ctk.DoubleVar(value=0.5)
         self.start_page_var = ctk.IntVar(value=1)
         self.max_pages_var = ctk.IntVar(value=0)
-        
-        # Auto-save triggers
+
         self.rate_limit_var.trace_add("write", lambda *args: self.save_config())
         self.start_page_var.trace_add("write", lambda *args: self.save_config())
         self.max_pages_var.trace_add("write", lambda *args: self.save_config())
 
-        def add_mini_input(label, var, width=40, tooltip=""):
-            ctk.CTkLabel(settings_group, text=label, font=("Segoe UI", 11), text_color="#c4c8cc").pack(side="left", padx=(5, 2))
-            e = ctk.CTkEntry(settings_group, textvariable=var, width=width, height=24,
-                             fg_color="#252526", border_color="#3a3a3d", text_color="#FFFFFF", font=("Segoe UI", 11))
+        def add_mini_input(label, var, width=42, tooltip=""):
+            ctk.CTkLabel(settings_group, text=label, font=(FONT_FAMILY, 11), text_color=FG_SECONDARY).pack(side="left", padx=(6, 4))
+            e = ctk.CTkEntry(
+                settings_group, textvariable=var, width=width, height=30, corner_radius=8,
+                fg_color=BG_INPUT, border_color=BORDER, text_color=FG_PRIMARY, font=(FONT_FAMILY, 11),
+            )
             e.pack(side="left")
-            if tooltip: ToolTip(e, tooltip)
+            if tooltip:
+                ToolTip(e, tooltip)
 
-        add_mini_input("Speed:", self.rate_limit_var, 35, "Delay (s)")
-        add_mini_input("Page:", self.start_page_var, 35, "Start Page")
-        add_mini_input("Limit:", self.max_pages_var, 35, "Max Pages (0=All)")
-        
+        add_mini_input("间隔:", self.rate_limit_var, 40, "请求间隔（秒）")
+        add_mini_input("起始页:", self.start_page_var, 40, "从第几页开始扫描")
+        add_mini_input("页数上限:", self.max_pages_var, 40, "最大扫描页数（0 表示全部）")
+
         self.header_flow.add_widget(settings_group, padx=8, pady=4)
 
-        # Separator
-        sep2 = ctk.CTkFrame(self.header_flow, width=1, height=20, fg_color="#3a3a3d")
-        self.header_flow.add_widget(sep2, padx=4, pady=4)
+        sep2 = ctk.CTkFrame(self.header_flow, width=1, height=24, fg_color=BORDER)
+        self.header_flow.add_widget(sep2, padx=4, pady=6)
 
-        # --- Group 3: Target ---
+        # --- Group 3: 目标范围 ---
         target_group = create_group_frame()
-        
-        self.workspace_btn = ctk.CTkButton(target_group, text="Workspaces", command=self.open_workspaces, height=24, width=90,
-                                           corner_radius=6, fg_color="#3a3a3d", hover_color="#5a5a5f",
-                                           text_color="#e0e0e0", font=("Segoe UI", 11))
-        self.workspace_btn.pack(side="left", padx=(0, 5))
 
-        self.playlist_btn = ctk.CTkButton(target_group, text="Playlists", command=self.open_playlists, height=24, width=80,
-                                          corner_radius=6, fg_color="#3a3a3d", hover_color="#5a5a5f",
-                                          text_color="#e0e0e0", font=("Segoe UI", 11))
+        self.workspace_btn = ctk.CTkButton(
+            target_group, text="工作区 ▾", command=self.open_workspaces, height=30, width=88,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER,
+            text_color=FG_PRIMARY, font=(FONT_FAMILY, 11),
+        )
+        self.workspace_btn.pack(side="left", padx=(0, 6))
+
+        self.playlist_btn = ctk.CTkButton(
+            target_group, text="歌单 ▾", command=self.open_playlists, height=30, width=78,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER,
+            text_color=FG_PRIMARY, font=(FONT_FAMILY, 11),
+        )
         self.playlist_btn.pack(side="left")
 
         self.header_flow.add_widget(target_group, padx=8, pady=4)
-        
-        # --- 2. Filter Bar (Row 1) ---
-        # Keep existing container but reduce padding slightly
-        self.filter_container = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=6, border_width=1, border_color="#252526") 
-        self.filter_container.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
-        
+
+        # --- 2. 筛选栏 (Row 1) ---
+        self.filter_container = ctk.CTkFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.filter_container.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 8))
+
         self.filter_bar = FilterBar(self.filter_container, self.filter_settings, self.on_filters_applied)
-        self.filter_bar.pack(fill="x", padx=10, pady=10) # Reduced padding
-        
-        # --- 3. Action Bar (Row 2) ---
+        self.filter_bar.pack(fill="x", padx=12, pady=10)
+
+        # --- 3. 操作栏 (Row 2) ---
         action_frame = ctk.CTkFrame(self, fg_color="transparent")
-        action_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 10))
-        
-        # Use FlowLayout for actions too for safety on very small screens?
-        # Or just kept simple pack. The user asked for "flex flex-wrap gap-2"
-        
-        # Let's use FlowLayout for buttons to ensure wrapping if needed
+        action_frame.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 8))
+
         btn_flow = FlowLayout(action_frame)
         btn_flow.pack(fill="x")
-        
-        # FlowLayout places children relative to itself, so buttons must be
-        # parented to btn_flow.
-        self.preload_btn = ctk.CTkButton(btn_flow, text="Preload List", command=self.preload_songs,
-                                          height=32, width=100, fg_color="transparent", border_width=1, border_color="#5a5a5f",
-                                          text_color="#9aa0a6", hover_color="#3a3a3d", font=("Segoe UI", 12, "bold"),
-                                          corner_radius=8)
-        
-        self.start_btn = ctk.CTkButton(btn_flow, text="Start Download", command=self.start_download_thread,
-                                       height=32, width=130, fg_color="#5c8bc4", hover_color="#3f6a9e",
-                                       font=("Segoe UI", 12, "bold"), corner_radius=8)
-                                       
-        self.stop_btn = ctk.CTkButton(btn_flow, text="Stop", command=self.stop_download,
-                                      height=32, width=70, fg_color="#f44336", hover_color="#c62828",
-                                      font=("Segoe UI", 12, "bold"), corner_radius=8)
+
+        self.preload_btn = ctk.CTkButton(
+            btn_flow, text="🔍 预加载列表", command=self.preload_songs,
+            height=36, width=124, fg_color=PILL_BG, border_width=1, border_color=BORDER,
+            text_color=FG_PRIMARY, hover_color=BG_HOVER, font=(FONT_FAMILY, 12, "bold"),
+            corner_radius=10,
+        )
+
+        self.start_btn = ctk.CTkButton(
+            btn_flow, text="⬇ 开始批量下载", command=self.start_download_thread,
+            height=36, width=146, fg_color=ACCENT, hover_color=ACCENT_HOVER,
+            text_color="#FFFFFF", font=(FONT_FAMILY, 12, "bold"), corner_radius=10,
+        )
+
+        self.stop_btn = ctk.CTkButton(
+            btn_flow, text="⏹ 停止", command=self.stop_download,
+            height=36, width=82, fg_color=RED, hover_color=RED_HOVER,
+            text_color="#FFFFFF", font=(FONT_FAMILY, 12, "bold"), corner_radius=10,
+        )
         self.stop_btn.configure(state="disabled")
 
         btn_flow.add_widget(self.preload_btn, padx=0, pady=0)
-        btn_flow.add_widget(self.start_btn, padx=5, pady=0)
-        btn_flow.add_widget(self.stop_btn, padx=5, pady=0)
+        btn_flow.add_widget(self.start_btn, padx=8, pady=0)
+        btn_flow.add_widget(self.stop_btn, padx=4, pady=0)
 
-        # --- 4. Song List (Row 3) ---
-        self.queue_list_frame = ctk.CTkScrollableFrame(self, fg_color="#252526") 
-        self.queue_list_frame.grid(row=3, column=0, sticky="nsew", padx=10, pady=5)
-        
-        # Empty State
+        # --- 4. 歌曲队列列表 (Row 3) ---
+        self.queue_list_frame = ctk.CTkScrollableFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.queue_list_frame.grid(row=3, column=0, sticky="nsew", padx=12, pady=(0, 8))
+
         self.empty_state = EmptyStateWidget(self.queue_list_frame, theme={})
         self.empty_state.pack(fill="both", expand=True, pady=40)
-        
-        # --- 5. Footer (Row 4) ---
+
+        # --- 5. 底部状态与进度条 (Row 4) ---
         footer = ctk.CTkFrame(self, fg_color="transparent")
-        footer.grid(row=4, column=0, sticky="ew", padx=10, pady=(0, 10))
-        
-        self.status_label = ctk.CTkLabel(footer, text="Ready", text_color="#66bb6a", font=("Segoe UI", 11))
+        footer.grid(row=4, column=0, sticky="ew", padx=14, pady=(0, 10))
+
+        self.status_label = ctk.CTkLabel(footer, text="就绪", text_color=GREEN, font=(FONT_FAMILY, 12, "bold"))
         self.status_label.pack(side="left")
-        
-        self.progress_bar = ctk.CTkProgressBar(footer, height=6, progress_color="#5c8bc4")
-        self.progress_bar.pack(side="right", fill="x", expand=True, padx=(10, 0))
+
+        self.progress_bar = ctk.CTkProgressBar(footer, height=8, progress_color=ACCENT, fg_color=BG_CARD)
+        self.progress_bar.pack(side="right", fill="x", expand=True, padx=(14, 0))
         self.progress_bar.set(0)
 
 
@@ -413,7 +427,7 @@ class DownloaderTab(ctk.CTkFrame):
 
     def preload_songs(self):
         if not self.token_var.get():
-            messagebox.showwarning("Error", "No token set")
+            messagebox.showwarning("未连接账号", "请先点击「连接账号」获取 Suno Token。")
             return
 
         self.is_preloaded = True
@@ -421,7 +435,7 @@ class DownloaderTab(ctk.CTkFrame):
         self._reset_preload_render_state()
         self.clear_queue()
 
-        self.update_status("Scanning...", "busy")
+        self.update_status("正在扫描曲库...", "busy")
         self.toggle_inputs(False) # Enable Stop button
         self.save_config()
 
@@ -487,43 +501,43 @@ class DownloaderTab(ctk.CTkFrame):
             return
 
         # Build the panel and pack it at the very top of the queue.
-        panel = ctk.CTkFrame(self.queue_list_frame, fg_color="#1e1e1e", corner_radius=8)
-        # Pack before the first existing child so it lands above the cards.
+        panel = ctk.CTkFrame(
+            self.queue_list_frame, fg_color=BG_CARD_ALT, corner_radius=10, border_width=1, border_color=BORDER
+        )
         first_child = next(iter(self.queue_list_frame.winfo_children()), None)
         if first_child is not None:
-            panel.pack(fill="x", padx=8, pady=(6, 4), before=first_child)
+            panel.pack(fill="x", padx=8, pady=(8, 6), before=first_child)
         else:
-            panel.pack(fill="x", padx=8, pady=(6, 4))
+            panel.pack(fill="x", padx=8, pady=(8, 6))
         self._preload_summary_widget = panel
 
         header = ctk.CTkLabel(
-            panel, text=f"Preload found {total} songs in this scope",
-            font=("Segoe UI", 13, "bold"), text_color="#e0e0e0",
+            panel, text=f"预加载扫描完成：共发现 {total} 首歌曲",
+            font=(FONT_FAMILY, 13, "bold"), text_color=FG_PRIMARY,
         )
-        header.pack(anchor="w", padx=12, pady=(8, 2))
+        header.pack(anchor="w", padx=14, pady=(10, 4))
 
         breakdown = ctk.CTkFrame(panel, fg_color="transparent")
-        breakdown.pack(fill="x", padx=12, pady=(0, 6))
+        breakdown.pack(fill="x", padx=14, pady=(0, 8))
         for color, label, count in [
-            ("#66bb6a", "new", new_n),
-            ("#9aa0a6", "already on disk", on_disk_n),
-            ("#ffa726", "missing on disk", missing_n),
-            ("#7f1d1d", "trashed", trashed_n),
+            (GREEN, "首新歌", new_n),
+            (FG_SECONDARY, "首已在本地", on_disk_n),
+            (YELLOW, "首本地缺失", missing_n),
+            (RED, "首已忽略", trashed_n),
         ]:
             chip = ctk.CTkLabel(
                 breakdown, text=f"{count} {label}",
-                font=("Segoe UI", 11), text_color=color,
+                font=(FONT_FAMILY, 11, "bold"), text_color=color,
             )
-            chip.pack(side="left", padx=(0, 12))
+            chip.pack(side="left", padx=(0, 14))
 
-        # Action: re-download missing-on-disk entries.
         if missing_n:
             actions = ctk.CTkFrame(panel, fg_color="transparent")
-            actions.pack(fill="x", padx=12, pady=(0, 8))
+            actions.pack(fill="x", padx=14, pady=(0, 10))
             ctk.CTkButton(
-                actions, text=f"Queue {missing_n} missing for re-download",
-                fg_color="#ffa726", hover_color="#ffa726", text_color="#252526",
-                font=("Segoe UI", 11, "bold"),
+                actions, text=f"将 {missing_n} 首缺失歌曲加入重新下载队列",
+                fg_color=YELLOW, hover_color="#D97706", text_color="#0E0F14",
+                font=(FONT_FAMILY, 11, "bold"), corner_radius=8,
                 command=self._requeue_missing_on_disk,
             ).pack(side="left")
 
@@ -713,8 +727,8 @@ class DownloaderTab(ctk.CTkFrame):
             pass
 
     def update_status(self, text, state="normal"):
-        colors = {"normal": "#66bb6a", "busy": "#5c8bc4", "error": "#f44336"}
-        self.gui_queue.put(("status", text, colors.get(state, "gray")))
+        colors = {"normal": GREEN, "busy": ACCENT, "error": RED}
+        self.gui_queue.put(("status", text, colors.get(state, FG_MUTED)))
 
     def log(self, text, level="info"):
         self.gui_queue.put(("log", text))
@@ -757,17 +771,17 @@ class DownloaderTab(ctk.CTkFrame):
 
     def on_download_complete(self, success):
         self.toggle_inputs(True)
-        self.update_status("Complete" if success else "Stopped", "normal" if success else "error")
+        self.update_status("同步完成" if success else "已停止", "normal" if success else "error")
 
     def toggle_inputs(self, enable):
         state = "normal" if enable else "disabled"
         if hasattr(self, 'start_btn'): 
             self.start_btn.configure(state=state)
-            self.start_btn.configure(text="Start Download" if enable else "Downloading...")
+            self.start_btn.configure(text="⬇ 开始批量下载" if enable else "正在下载...")
         if hasattr(self, 'preload_btn'):
             self.preload_btn.configure(state=state)
         if hasattr(self, 'stop_btn'): 
-            self.stop_btn.configure(state="disabled" if enable else "normal", text="Stop")
+            self.stop_btn.configure(state="disabled" if enable else "normal", text="⏹ 停止")
     
     def clear_queue(self):
         for w in self.queue_list_frame.winfo_children():
@@ -827,9 +841,9 @@ class DownloaderTab(ctk.CTkFrame):
         have decided that rendering is allowed (cap, dedupe, etc)."""
         uuid = metadata.get("id")
         ignore_cb = self._ignore_song if (self.is_preloaded and self.manifest is not None) else None
-        card = SongCard(self.queue_list_frame, uuid, metadata.get("title", "Unknown"),
-                        metadata=metadata, bg_color="#252526", on_ignore=ignore_cb)
-        card.pack(fill="x", pady=2, padx=5)
+        card = SongCard(self.queue_list_frame, uuid, metadata.get("title", "未命名"),
+                        metadata=metadata, bg_color=BG_CARD_ALT, on_ignore=ignore_cb)
+        card.pack(fill="x", pady=3, padx=6)
         self.queue_items[uuid] = card
         if self.is_preloaded:
             self._preload_rendered += 1
@@ -892,10 +906,11 @@ class DownloaderTab(ctk.CTkFrame):
             return
             
         self.debug_window = ctk.CTkToplevel(self)
-        self.debug_window.title("Debug Log")
+        self.debug_window.title("调试日志")
         self.debug_window.geometry("800x600")
+        self.debug_window.configure(fg_color=BG_DARK)
         
-        self.debug_text = ctk.CTkTextbox(self.debug_window, font=("Consolas", 12))
+        self.debug_text = ctk.CTkTextbox(self.debug_window, font=(MONO_FONT, 11), fg_color=BG_CARD, text_color=FG_PRIMARY)
         self.debug_text.pack(fill="both", expand=True, padx=10, pady=10)
         
         for l in self.debug_logs:

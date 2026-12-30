@@ -3,79 +3,103 @@ import customtkinter as ctk
 from PIL import Image
 from io import BytesIO
 import os
+from core.theme import (
+    BG_DARK, BG_CARD, BG_CARD_ALT, BG_INPUT, BG_HOVER, ACCENT, ACCENT_HOVER,
+    ACCENT_SOFT, ACCENT_TEXT, GREEN, RED, RED_HOVER, RED_SOFT, PILL_BG,
+    FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, BORDER_LIGHT, FONT_FAMILY,
+)
 
 
 class CollapsibleCard(ctk.CTkFrame):
-    def __init__(self, parent, title, bg_color=None, corner_radius=6, padding=10, collapsed=True, **kwargs):
-        super().__init__(parent, corner_radius=corner_radius, fg_color=bg_color, **kwargs)
+    def __init__(self, parent, title, bg_color=None, corner_radius=12, padding=14, collapsed=True, **kwargs):
+        super().__init__(
+            parent,
+            corner_radius=corner_radius,
+            fg_color=bg_color or BG_CARD,
+            border_width=1,
+            border_color=BORDER,
+            **kwargs,
+        )
         self.title = title
         self.collapsed = collapsed
-        self.bg_color = bg_color
+        self.bg_color = bg_color or BG_CARD
         self.padding = padding
-        
+
         self.header_btn = ctk.CTkButton(
-            self, 
-            text=f"▶ {title}" if collapsed else f"▼ {title}", 
+            self,
+            text=f"▶  {title}" if collapsed else f"▼  {title}",
             command=self.toggle,
-            fg_color="transparent", 
-            hover_color=("gray75", "gray25"),
+            fg_color="transparent",
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
             anchor="w",
-            font=("Segoe UI", 11, "bold"),
-            height=30
+            font=(FONT_FAMILY, 13, "bold"),
+            height=36,
+            corner_radius=8,
         )
-        self.header_btn.pack(fill="x", padx=5, pady=5)
-        
+        self.header_btn.pack(fill="x", padx=8, pady=(6, 4))
+
         self.body = ctk.CTkFrame(self, fg_color="transparent")
-        
+
         if not collapsed:
             self.body.pack(fill="both", expand=True, padx=padding, pady=(0, padding))
-            
+
     def toggle(self):
         self.collapsed = not self.collapsed
         if self.collapsed:
             self.body.pack_forget()
-            self.header_btn.configure(text=f"▶ {self.title}")
+            self.header_btn.configure(text=f"▶  {self.title}")
         else:
             self.body.pack(fill="both", expand=True, padx=self.padding, pady=(0, self.padding))
-            self.header_btn.configure(text=f"▼ {self.title}")
+            self.header_btn.configure(text=f"▼  {self.title}")
 
     def set_summary(self, text):
         pass
 
 
 class SongCard(ctk.CTkFrame):
-    def __init__(self, parent, uuid, title, thumbnail_data=None, metadata=None, bg_color="transparent", show_checkbox=True, on_ignore=None, **kwargs):
-        super().__init__(parent, fg_color=bg_color, **kwargs)
+    def __init__(self, parent, uuid, title, thumbnail_data=None, metadata=None, bg_color=None, show_checkbox=True, on_ignore=None, **kwargs):
+        super().__init__(
+            parent,
+            fg_color=bg_color or BG_CARD_ALT,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER,
+            **kwargs,
+        )
         self.uuid = uuid
         self.metadata = metadata or {}
         self.filepath = None
         self.on_ignore = on_ignore
 
         self.columnconfigure(2, weight=1)
-        
+
         self.selected_var = ctk.BooleanVar(value=True)
         self.checkbox = None
-        
+
         if show_checkbox:
-            self.checkbox = ctk.CTkCheckBox(self, text="", variable=self.selected_var, width=24, height=24)
-            self.checkbox.grid(row=0, column=0, rowspan=2, padx=(10, 5), pady=10)
-        else:
-             # Spacer to align if needed, or just nothing
-             pass
-        
-        self.thumb_label = ctk.CTkLabel(self, text="♫", width=48, height=48, fg_color=("gray80", "gray20"))
-        self.thumb_label.grid(row=0, column=1, rowspan=2, padx=5, pady=5)
-        
+            self.checkbox = ctk.CTkCheckBox(
+                self, text="", variable=self.selected_var, width=24, height=24,
+                fg_color=ACCENT, hover_color=ACCENT_HOVER, border_color=BORDER_LIGHT,
+            )
+            self.checkbox.grid(row=0, column=0, rowspan=2, padx=(12, 6), pady=10)
+
+        self.thumb_label = ctk.CTkLabel(
+            self, text="♫", width=48, height=48, fg_color=BG_INPUT,
+            text_color=ACCENT_TEXT, corner_radius=8, font=(FONT_FAMILY, 18),
+        )
+        self.thumb_label.grid(row=0, column=1, rowspan=2, padx=6, pady=8)
+
         if thumbnail_data:
             self.set_thumbnail(thumbnail_data)
-            
+
         display_title = title if len(title) < 40 else title[:37] + "..."
-        self.title_label = ctk.CTkLabel(self, text=display_title, font=("Segoe UI", 14, "bold"), anchor="w")
-        self.title_label.grid(row=0, column=2, sticky="ew", padx=5, pady=(5, 0))
-        
-        # Subtitle: tags · YYYY-MM-DD · short-uuid. The date + short UUID
-        # disambiguate Suno's frequent same-title duplicates so users can tell
-        # otherwise-identical preload rows apart.
+        self.title_label = ctk.CTkLabel(
+            self, text=display_title, font=(FONT_FAMILY, 13, "bold"),
+            text_color=FG_PRIMARY, anchor="w",
+        )
+        self.title_label.grid(row=0, column=2, sticky="ew", padx=6, pady=(8, 0))
+
         parts = []
         tags = self.metadata.get("tags") or ""
         if tags:
@@ -85,26 +109,31 @@ class SongCard(ctk.CTkFrame):
             parts.append(created[:10])
         if uuid:
             parts.append(uuid[:8])
-        subtitle = " · ".join(parts) if parts else "Unknown"
+        subtitle = " · ".join(parts) if parts else "未知信息"
         display_subtitle = subtitle if len(subtitle) <= 80 else subtitle[:77] + "..."
-        self.subtitle_label = ctk.CTkLabel(self, text=display_subtitle, font=("Segoe UI", 12), text_color="gray", anchor="w")
-        self.subtitle_label.grid(row=1, column=2, sticky="ew", padx=5, pady=(0, 5))
-        
-        self.status_label = ctk.CTkLabel(self, text="Waiting", font=("Segoe UI", 12))
+        self.subtitle_label = ctk.CTkLabel(
+            self, text=display_subtitle, font=(FONT_FAMILY, 11), text_color=FG_SECONDARY, anchor="w"
+        )
+        self.subtitle_label.grid(row=1, column=2, sticky="ew", padx=6, pady=(0, 8))
+
+        self.status_label = ctk.CTkLabel(self, text="等待中", font=(FONT_FAMILY, 11), text_color=FG_MUTED)
         self.status_label.grid(row=0, column=3, padx=10, pady=5, sticky="e")
-        
-        self.progress_bar = ctk.CTkProgressBar(self, width=100)
-        
-        self.action_btn = ctk.CTkButton(self, text="▶", width=30, height=30, fg_color="transparent", command=self.on_action)
+
+        self.progress_bar = ctk.CTkProgressBar(self, width=100, progress_color=ACCENT, fg_color=BG_INPUT)
+
+        self.action_btn = ctk.CTkButton(
+            self, text="▶", width=32, height=32, corner_radius=8,
+            fg_color=PILL_BG, hover_color=BG_HOVER, command=self.on_action,
+        )
 
         if self.on_ignore is not None:
             self.ignore_btn = ctk.CTkButton(
-                self, text="🚫", width=32, height=28,
-                fg_color="transparent", hover_color="#7f1d1d",
-                text_color="#9aa0a6", font=("Segoe UI", 12),
+                self, text="🚫", width=32, height=30, corner_radius=8,
+                fg_color="transparent", hover_color=RED_SOFT,
+                text_color=FG_SECONDARY, font=(FONT_FAMILY, 12),
                 command=self._handle_ignore,
             )
-            self.ignore_btn.grid(row=0, column=5, rowspan=2, padx=(2, 8), pady=5)
+            self.ignore_btn.grid(row=0, column=5, rowspan=2, padx=(2, 10), pady=6)
 
     def _handle_ignore(self):
         if self.on_ignore is not None:
@@ -121,21 +150,27 @@ class SongCard(ctk.CTkFrame):
 
     def set_status(self, status, progress=None):
         if not self.winfo_exists(): return
-        self.status_label.configure(text=status)
-        if status == "Downloading":
-            self.status_label.configure(text_color=("blue", "#5c8bc4"))
+        status_map = {
+            "Downloading": "下载中...",
+            "Complete": "已完成",
+            "Error": "下载失败",
+            "Waiting": "等待中",
+        }
+        self.status_label.configure(text=status_map.get(status, status))
+        if status in ("Downloading", "下载中..."):
+            self.status_label.configure(text_color=ACCENT_TEXT)
             self.progress_bar.grid(row=1, column=3, padx=10, sticky="e")
             if progress is not None:
                 self.progress_bar.set(progress / 100)
-        elif status == "Complete":
-            self.status_label.configure(text_color=("green", "#66bb6a"))
+        elif status in ("Complete", "已完成"):
+            self.status_label.configure(text_color=GREEN)
             self.progress_bar.grid_forget()
             self.action_btn.grid(row=0, column=4, rowspan=2, padx=5)
-        elif status == "Error":
-            self.status_label.configure(text_color=("red", "#f44336"))
+        elif status in ("Error", "下载失败"):
+            self.status_label.configure(text_color=RED)
             self.progress_bar.grid_forget()
         else:
-            self.status_label.configure(text_color="gray")
+            self.status_label.configure(text_color=FG_MUTED)
             self.progress_bar.grid_forget()
             self.action_btn.grid_forget()
 
@@ -351,28 +386,32 @@ class NeonProgressBar(ctk.CTkProgressBar):
 class EmptyStateWidget(ctk.CTkFrame):
     def __init__(self, parent, theme, **kwargs):
         super().__init__(parent, fg_color="transparent", **kwargs)
-        
+
         container = ctk.CTkFrame(self, fg_color="transparent")
         container.place(relx=0.5, rely=0.5, anchor="center")
-        
-        ctk.CTkLabel(container, text="♪", font=("Segoe UI", 64), text_color="gray").pack(pady=(0, 16))
-        ctk.CTkLabel(container, text="Ready to Sync", font=("Segoe UI", 14, "bold"), text_color="gray").pack()
-        ctk.CTkLabel(container, text="Click 'Preload List' or 'Start Download' to begin", font=("Segoe UI", 10), text_color="gray").pack(pady=(8, 0))
+
+        ctk.CTkLabel(container, text="♫", font=(FONT_FAMILY, 56), text_color=ACCENT_TEXT).pack(pady=(0, 12))
+        ctk.CTkLabel(container, text="准备就绪，随时同步", font=(FONT_FAMILY, 16, "bold"), text_color=FG_PRIMARY).pack()
+        ctk.CTkLabel(
+            container,
+            text="先连接 Suno 账号，然后点击「预加载列表」预览或直接「开始下载」",
+            font=(FONT_FAMILY, 12),
+            text_color=FG_MUTED,
+        ).pack(pady=(6, 0))
 
 
 class LibraryRow(ctk.CTkFrame):
     def __init__(self, parent, data, on_play=None, on_menu=None, odd_row=False, on_click=None, **kwargs):
-        # Uniform background — no alternating stripes
-        bg_color = "#252526"
-        super().__init__(parent, fg_color=bg_color, corner_radius=0, height=35, **kwargs)
+        bg_color = BG_CARD
+        super().__init__(parent, fg_color=bg_color, corner_radius=8, height=44, **kwargs)
         self.data = data
         self.on_play = on_play
         self.on_menu = on_menu
         self.on_click_callback = on_click
         self.default_bg = bg_color
-        self.selected_bg = "#5c8bc4"  # Purple accent (matching theme)
+        self.selected_bg = ACCENT_SOFT
         self.is_selected = False
-        self.hover_bg = "#2d2d30"
+        self.hover_bg = BG_HOVER
 
 
         # Configure grid columns to match header exactly
@@ -424,14 +463,14 @@ class LibraryRow(ctk.CTkFrame):
             except: pass
 
         self.title_lbl = ctk.CTkLabel(self.title_frame, text=title_display, anchor="w",
-                                      font=("Segoe UI", 11), text_color="#FFFFFF")
+                                      font=(FONT_FAMILY, 12, "bold"), text_color=FG_PRIMARY)
         self.title_lbl.pack(side="left", fill="x", expand=True)
 
         if title_truncated:
             ToolTip(self.title_lbl, title)
         
         # 2. Artist
-        artist = data.get("artist", "Unknown")
+        artist = data.get("artist", "未知作者")
         artist_truncated = False
         if len(artist) > 25:
             artist_display = artist[:22] + "..."
@@ -439,8 +478,8 @@ class LibraryRow(ctk.CTkFrame):
         else:
             artist_display = artist
         self.artist_lbl = ctk.CTkLabel(self, text=artist_display, anchor="w",
-                                       font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.artist_lbl.grid(row=0, column=1, sticky="ew", padx=5, pady=5)
+                                       font=(FONT_FAMILY, 12), text_color=FG_SECONDARY)
+        self.artist_lbl.grid(row=0, column=1, sticky="ew", padx=5, pady=8)
         if artist_truncated:
             ToolTip(self.artist_lbl, artist)
         
@@ -454,24 +493,24 @@ class LibraryRow(ctk.CTkFrame):
         else:
             genre_display = genre_str
         self.genre_lbl = ctk.CTkLabel(self, text=genre_display, anchor="w",
-                                      font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.genre_lbl.grid(row=0, column=2, sticky="ew", padx=5, pady=5)
+                                      font=(FONT_FAMILY, 11), text_color=FG_SECONDARY)
+        self.genre_lbl.grid(row=0, column=2, sticky="ew", padx=5, pady=8)
         if genre_truncated:
             ToolTip(self.genre_lbl, genre_str)
         
         # 4. BPM
         bpm = data.get("bpm", "--")
         self.bpm_lbl = ctk.CTkLabel(self, text=str(bpm), anchor="center",
-                                    font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.bpm_lbl.grid(row=0, column=3, sticky="ew", padx=5, pady=5)
+                                    font=(FONT_FAMILY, 11), text_color=FG_MUTED)
+        self.bpm_lbl.grid(row=0, column=3, sticky="ew", padx=5, pady=8)
 
         # 5. Duration
         dur_sec = data.get("duration", 0)
         mins, secs = divmod(dur_sec, 60)
         dur_str = f"{int(mins)}:{int(secs):02d}"
         self.dur_lbl = ctk.CTkLabel(self, text=dur_str, anchor="e",
-                                    font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.dur_lbl.grid(row=0, column=4, sticky="ew", padx=(5, 10), pady=5)
+                                    font=(FONT_FAMILY, 11), text_color=FG_MUTED)
+        self.dur_lbl.grid(row=0, column=4, sticky="ew", padx=(5, 12), pady=8)
         
         # Events
         self.bind("<Enter>", self.on_enter)
@@ -533,28 +572,31 @@ class BubbleButton(ctk.CTkButton):
         self._is_active = False
 
         # Theme Colors
-        self.col_default = "#252526" # slate-800/50 approx
-        self.col_hover = "#3a3a3d"   # slate-700
-        self.col_active = "#3f6a9e"  # violet-900 (darker base for visibility) -> bg-violet-500/20
-        self.col_active_bg = "#26333f" 
-        
-        self.text_default = "#9aa0a6" # slate-400
-        self.text_active = "#82a9d6"  # violet-300
-        
-        self.border_default = "#3a3a3d" # slate-700/50
-        self.border_active = "#5c8bc4"  # violet-500
+        self.col_default = PILL_BG
+        self.col_hover = BG_HOVER
+        self.col_active = ACCENT
+        self.col_active_bg = ACCENT_SOFT
 
-        super().__init__(parent, text=text, 
-                         height=24, # Smaller height
-                         corner_radius=6,
-                         border_width=1,
-                         font=("Segoe UI", 11, "bold"), # Smaller font
-                         fg_color=self.col_default,
-                         text_color=self.text_default,
-                         border_color=self.border_default,
-                         hover_color=self.col_hover,
-                         command=self._on_click,
-                         **kwargs)
+        self.text_default = FG_SECONDARY
+        self.text_active = ACCENT_TEXT
+
+        self.border_default = BORDER
+        self.border_active = ACCENT
+
+        super().__init__(
+            parent,
+            text=text,
+            height=28,
+            corner_radius=14,
+            border_width=1,
+            font=(FONT_FAMILY, 11, "bold"),
+            fg_color=self.col_default,
+            text_color=self.text_default,
+            border_color=self.border_default,
+            hover_color=self.col_hover,
+            command=self._on_click,
+            **kwargs,
+        )
         
         # Initialize state based on variable
         if self.group_var:
@@ -690,15 +732,15 @@ class FilterBar(ctk.CTkFrame):
         inc_frame = ctk.CTkFrame(tags_frame, fg_color="transparent")
         inc_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5))
         
-        ctk.CTkLabel(inc_frame, text="Include Tags", font=("Segoe UI", 11, "bold"), text_color="#c4c8cc").pack(anchor="w", pady=(0, 2))
-        ti_entry = ctk.CTkEntry(inc_frame, textvariable=self.vars["tags_include"], 
-                                placeholder_text="e.g. ambient, piano",
-                                placeholder_text_color="gray50",
-                                height=28, # Slimmer
-                                fg_color="#1e1e1e", 
-                                border_color="#252526",
-                                text_color="#e0e0e0",
-                                font=("Segoe UI", 11))
+        ctk.CTkLabel(inc_frame, text="包含风格标签", font=(FONT_FAMILY, 11, "bold"), text_color=FG_SECONDARY).pack(anchor="w", pady=(0, 4))
+        ti_entry = ctk.CTkEntry(
+            inc_frame, textvariable=self.vars["tags_include"],
+            placeholder_text="例如：ambient, piano, pop",
+            placeholder_text_color=FG_MUTED,
+            height=32, corner_radius=8,
+            fg_color=BG_INPUT, border_color=BORDER, text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 11),
+        )
         ti_entry.pack(fill="x")
         
         # Exclude
@@ -708,15 +750,15 @@ class FilterBar(ctk.CTkFrame):
         exc_frame = ctk.CTkFrame(tags_frame, fg_color="transparent")
         exc_frame.grid(row=0, column=1, sticky="ew", padx=(5, 0))
         
-        ctk.CTkLabel(exc_frame, text="Exclude Tags", font=("Segoe UI", 11, "bold"), text_color="#c4c8cc").pack(anchor="w", pady=(0, 2))
-        te_entry = ctk.CTkEntry(exc_frame, textvariable=self.vars["tags_exclude"], 
-                                placeholder_text="e.g. vocals, drums",
-                                placeholder_text_color="gray50",
-                                height=28, # Slimmer
-                                fg_color="#1e1e1e", 
-                                border_color="#252526",
-                                text_color="#e0e0e0",
-                                font=("Segoe UI", 11))
+        ctk.CTkLabel(exc_frame, text="排除风格标签", font=(FONT_FAMILY, 11, "bold"), text_color=FG_SECONDARY).pack(anchor="w", pady=(0, 4))
+        te_entry = ctk.CTkEntry(
+            exc_frame, textvariable=self.vars["tags_exclude"],
+            placeholder_text="例如：vocals, drums",
+            placeholder_text_color=FG_MUTED,
+            height=32, corner_radius=8,
+            fg_color=BG_INPUT, border_color=BORDER, text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 11),
+        )
         te_entry.pack(fill="x")
 
         # --- Primary Bubbles ---
@@ -725,14 +767,13 @@ class FilterBar(ctk.CTkFrame):
 
         # --- Advanced Bubbles ---
         self.advanced_frame = FlowLayout(self)
-        # Initially hidden (pack_forget is called in _toggle_advanced)
         
         def add_bubble(parent_frame, key, text, default_val=False):
             var = ctk.BooleanVar(value=self.settings.get(key, default_val))
             self.vars[key] = var
             var.trace_add("write", self._notify_change)
             btn = BubbleButton(parent_frame, text, None, group_var=var, is_toggle=True)
-            parent_frame.add_widget(btn, padx=3, pady=3)
+            parent_frame.add_widget(btn, padx=4, pady=3)
 
         type_var = ctk.StringVar(value=self.settings.get("type", "all"))
         self.vars["type"] = type_var
@@ -740,34 +781,33 @@ class FilterBar(ctk.CTkFrame):
 
         def add_radio(parent_frame, text, val):
             btn = BubbleButton(parent_frame, text, val, group_var=type_var, is_toggle=False)
-            parent_frame.add_widget(btn, padx=3, pady=3)
+            parent_frame.add_widget(btn, padx=4, pady=3)
 
         # Primary Items
-        add_radio(self.primary_frame, "All", "all")
-        add_bubble(self.primary_frame, "liked", "Liked")
-        add_radio(self.primary_frame, "Generations", "generations")
-        add_radio(self.primary_frame, "Uploads", "uploads")
-        add_bubble(self.primary_frame, "stems_only", "Stems Only")
-        add_bubble(self.primary_frame, "hide_gen_stems", "Hide Stems", True)
+        add_radio(self.primary_frame, "全部", "all")
+        add_bubble(self.primary_frame, "liked", "仅已点赞")
+        add_radio(self.primary_frame, "AI 生成", "generations")
+        add_radio(self.primary_frame, "本地上传", "uploads")
+        add_bubble(self.primary_frame, "stems_only", "仅分轨")
+        add_bubble(self.primary_frame, "hide_gen_stems", "隐藏分轨", True)
         
         # Toggle Button (Advanced)
-        self.adv_btn = BubbleButton(self.primary_frame, "⚙️ Advanced", None, is_toggle=False, command=self._toggle_advanced)
-        self.primary_frame.add_widget(self.adv_btn, padx=3, pady=3)
+        self.adv_btn = BubbleButton(self.primary_frame, "⚙ 高级筛选", None, is_toggle=False, command=self._toggle_advanced)
+        self.primary_frame.add_widget(self.adv_btn, padx=4, pady=3)
         
         # Advanced Items
-        add_bubble(self.advanced_frame, "disliked", "Disliked")
-        add_bubble(self.advanced_frame, "is_public", "Public")
-        add_bubble(self.advanced_frame, "is_private", "Private")
-        add_bubble(self.advanced_frame, "trashed", "Trash")
+        add_bubble(self.advanced_frame, "disliked", "点踩曲目")
+        add_bubble(self.advanced_frame, "is_public", "仅公开")
+        add_bubble(self.advanced_frame, "is_private", "仅私密")
+        add_bubble(self.advanced_frame, "trashed", "回收站")
         
-        add_bubble(self.advanced_frame, "full_song", "Full Song")
-        add_bubble(self.advanced_frame, "is_cover", "Cover")
-        add_bubble(self.advanced_frame, "is_persona", "Persona")
+        add_bubble(self.advanced_frame, "full_song", "完整歌曲")
+        add_bubble(self.advanced_frame, "is_cover", "翻唱 (Cover)")
+        add_bubble(self.advanced_frame, "is_persona", "人设 (Persona)")
         
-        add_bubble(self.advanced_frame, "hide_disliked", "Hide Disliked", True)
-        add_bubble(self.advanced_frame, "hide_studio_clips", "Hide Clips", True)
+        add_bubble(self.advanced_frame, "hide_disliked", "隐藏点踩", True)
+        add_bubble(self.advanced_frame, "hide_studio_clips", "隐藏片段", True)
         
-        # Initialize visibility state
         self._update_advanced_visibility()
 
     def _toggle_advanced(self):
@@ -777,10 +817,10 @@ class FilterBar(ctk.CTkFrame):
     def _update_advanced_visibility(self):
         if self.show_advanced:
             self.advanced_frame.pack(fill="x", expand=True, pady=(5, 0))
-            self.adv_btn.configure(text="▲ Advanced", text_color="#82a9d6", border_color="#5c8bc4")
+            self.adv_btn.configure(text="▲ 收起高级", text_color=ACCENT_TEXT, border_color=ACCENT)
         else:
             self.advanced_frame.pack_forget()
-            self.adv_btn.configure(text="⚙️ Advanced", text_color="#9aa0a6", border_color="#3a3a3d")
+            self.adv_btn.configure(text="⚙ 高级筛选", text_color=FG_SECONDARY, border_color=BORDER)
 
     def _notify_change(self, *args):
         new_settings = {}
@@ -816,74 +856,75 @@ class Dropdown(ctk.CTkToplevel):
         self.max_height = height
         
         # Style
-        self.configure(fg_color="#1e1e1e") # bg-slate-900
-        
+        self.configure(fg_color=BG_CARD)
+
         # Content Frame
-        self.content_frame = ctk.CTkFrame(self, fg_color="#1e1e1e", border_width=1, border_color="#3a3a3d")
+        self.content_frame = ctk.CTkFrame(self, fg_color=BG_CARD, border_width=1, border_color=BORDER_LIGHT, corner_radius=10)
         self.content_frame.pack(fill="both", expand=True)
-        
+
         # Scrollable list
         self.scroll_frame = ctk.CTkScrollableFrame(self.content_frame, fg_color="transparent")
-        self.scroll_frame.pack(fill="both", expand=True, padx=1, pady=1)
+        self.scroll_frame.pack(fill="both", expand=True, padx=4, pady=4)
 
         # Loading/Error Overlay
-        self.status_label = ctk.CTkLabel(self.content_frame, text="", font=("Segoe UI", 12), text_color="#9aa0a6")
-        
-        # Close on click outside (Binding to root is tricky, using focus out)
+        self.status_label = ctk.CTkLabel(self.content_frame, text="", font=(FONT_FAMILY, 12), text_color=FG_SECONDARY)
+
+        # Close on click outside
         self.bind("<FocusOut>", self._on_focus_out)
-        
+
     def show(self, x, y, items=None):
         self.geometry(f"{self.width}x{self.max_height}+{x}+{y}")
         self.deiconify()
         self.lift()
         self.focus_force()
-        
+
         if items is not None:
             self.set_items(items)
-            
+
     def hide(self):
         self.withdraw()
-        
+
     def show_loading(self):
         self._clear_items()
-        self.status_label.configure(text="⟳ Loading...", text_color="#c4c8cc")
+        self.status_label.configure(text="⟳ 正在加载...", text_color=FG_SECONDARY)
         self.status_label.place(relx=0.5, rely=0.5, anchor="center")
-        
+
     def show_error(self, message):
         self._clear_items()
-        self.status_label.configure(text=f"⚠ {message}", text_color="#f44336")
+        self.status_label.configure(text=f"⚠ {message}", text_color=RED)
         self.status_label.place(relx=0.5, rely=0.5, anchor="center")
-        
-    def show_empty(self, message="No items found"):
+
+    def show_empty(self, message="暂无数据"):
         self._clear_items()
-        self.status_label.configure(text=message, text_color="#6a6a6e")
+        self.status_label.configure(text=message, text_color=FG_MUTED)
         self.status_label.place(relx=0.5, rely=0.5, anchor="center")
 
     def set_items(self, items):
         self.status_label.place_forget()
         self._clear_items()
-        
+
         if not items:
             self.show_empty()
             return
 
         for item in items:
             self._add_item(item)
-            
+
     def _add_item(self, item):
-        # Item format: { "label": str, "value": any, "sublabel": str (optional) }
-        label = item.get("label", "Unknown")
-        sublabel = item.get("sublabel", "")
-        
-        # Container for hover effect
-        btn = ctk.CTkButton(self.scroll_frame, text=label, anchor="w",
-                            font=("Segoe UI", 12),
-                            fg_color="transparent", 
-                            text_color="#e0e0e0",
-                            hover_color="#3f6a9e", # violet-900/50
-                            height=32,
-                            command=lambda: self._on_item_click(item))
-        btn.pack(fill="x", pady=0)
+        label = item.get("label", "未知")
+        btn = ctk.CTkButton(
+            self.scroll_frame,
+            text=label,
+            anchor="w",
+            font=(FONT_FAMILY, 12),
+            fg_color="transparent",
+            text_color=FG_PRIMARY,
+            hover_color=ACCENT_SOFT,
+            corner_radius=8,
+            height=34,
+            command=lambda: self._on_item_click(item),
+        )
+        btn.pack(fill="x", pady=1)
         
         # TODO: Add sublabel support if needed (requires custom frame instead of button)
 

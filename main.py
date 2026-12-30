@@ -57,7 +57,7 @@ from ui.library import LibraryTab
 from ui.downloader_tab import DownloaderTab
 from ui.settings import SettingsTab
 from ui.player import PlayerWidget
-from core.theme import ThemeManager
+from core.theme import ThemeManager, BG_DARK, BORDER, GREEN, GREEN_HOVER, FONT_FAMILY
 
 from services.media_keys import MediaKeyHandler
 from services.bug_reporter import show_crash_popup
@@ -134,7 +134,8 @@ class SunoSyncApp(ctk.CTk):
         super().__init__()
         
         # Window Setup
-        self.title("SunoSync")
+        self.title("SunoSync 中文版 — AI 音乐库同步助手")
+        self._apply_dark_titlebar()
         
         # 1. Set AppUserModelID (Separates icon in Taskbar)
         try:
@@ -163,9 +164,9 @@ class SunoSyncApp(ctk.CTk):
             print(f"Icon error: {e}")
 
         # 3. Center Window Logic
-        width = 1100
-        height = 750
-        self.minsize(1000, 750)
+        width = 1180
+        height = 780
+        self.minsize(1020, 720)
         
         # Calculate Center
         screen_width = self.winfo_screenwidth()
@@ -194,8 +195,8 @@ class SunoSyncApp(ctk.CTk):
         self.load_window_state()
         self._setup_ui()
         
-        # Show splash
-        self.after(100, self.show_splash)
+        # 直接进入仪表盘（免去旧版启动图卡顿）
+        self.after(50, lambda: self.show_view("dashboard"))
         
 
 
@@ -212,8 +213,27 @@ class SunoSyncApp(ctk.CTk):
         # Use .after to ensure UI updates happen on main thread
         self.after(0, lambda: self._create_update_bar(version, url))
 
+    def _apply_dark_titlebar(self):
+        """在 Windows 10/11 上启用沉浸式深色标题栏。"""
+        try:
+            self.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+            value = ctypes.c_int(1)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(value), ctypes.sizeof(value)
+            )
+            # Windows 11 标题栏背景色 (#0E0F14 -> COLORREF BGR 0x00140F0E)
+            DWMWA_CAPTION_COLOR = 35
+            color = ctypes.c_int(0x00140F0E)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(color), ctypes.sizeof(color)
+            )
+        except Exception:
+            pass
+
     def _create_update_bar(self, version, url):
-        self.update_bar = ctk.CTkFrame(self, fg_color="#66bb6a", height=30, corner_radius=0)
+        self.update_bar = ctk.CTkFrame(self, fg_color=GREEN, height=34, corner_radius=0)
         
         # Unmap existing to shift them down
         self.sidebar.grid_forget()
@@ -224,17 +244,17 @@ class SunoSyncApp(ctk.CTk):
         # Configure New Row 0 for Update Bar
         self.update_bar.grid(row=0, column=0, columnspan=3, sticky="ew")
         
-        lbl = ctk.CTkLabel(self.update_bar, text=f"✨ New version v{version} available!", text_color="white", font=("Segoe UI", 12, "bold"))
-        lbl.pack(side="left", padx=20, pady=2)
+        lbl = ctk.CTkLabel(self.update_bar, text=f"✨ 发现新版本 v{version} 可供更新！", text_color="white", font=(FONT_FAMILY, 12, "bold"))
+        lbl.pack(side="left", padx=20, pady=4)
         
         # Close Button (Rightmost)
-        close_btn = ctk.CTkButton(self.update_bar, text="✕", width=30, height=20, fg_color="transparent", 
-                                  text_color="white", hover_color="#43a047", command=self._close_update_bar)
-        close_btn.pack(side="right", padx=(5, 20), pady=2)
+        close_btn = ctk.CTkButton(self.update_bar, text="✕", width=30, height=22, fg_color="transparent", 
+                                  text_color="white", hover_color=GREEN_HOVER, command=self._close_update_bar)
+        close_btn.pack(side="right", padx=(5, 20), pady=4)
 
-        btn = ctk.CTkButton(self.update_bar, text="Download", width=80, height=20, fg_color="white", text_color="#66bb6a", 
-                            hover_color="#f0fdf4", command=lambda: webbrowser.open(url))
-        btn.pack(side="right", padx=5, pady=2)
+        btn = ctk.CTkButton(self.update_bar, text="立即查看", width=84, height=24, fg_color="white", text_color=GREEN_HOVER, 
+                            hover_color="#ecfdf5", font=(FONT_FAMILY, 11, "bold"), command=lambda: webbrowser.open(url))
+        btn.pack(side="right", padx=5, pady=4)
         
         # Re-grid others at +1 Row
         self.sidebar.grid(row=1, column=0, sticky="nsew")

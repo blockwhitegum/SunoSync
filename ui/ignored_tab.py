@@ -1,11 +1,13 @@
 """
-Ignored tab — lists every UUID in the manifest's trashed set with title/artist
-context (when known) and a Restore action. Trashed UUIDs are permanently
-blocked from re-download until restored.
+已忽略列表视图 — 显示 manifest 中所有被忽略/回收站标记的 UUID，
+支持恢复以便重新下载。
 """
 
 import customtkinter as ctk
-
+from core.theme import (
+    BG_CARD, BG_CARD_ALT, BG_HOVER, GREEN, GREEN_HOVER, PILL_BG,
+    FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY, MONO_FONT,
+)
 
 PAGE_SIZE = 50
 
@@ -16,82 +18,105 @@ class IgnoredTab(ctk.CTkFrame):
         self.manifest = manifest
         self.current_page = 0
         self._build_ui()
-        # main.show_view() refreshes on first navigation; skipping the init
-        # render keeps app startup snappy when many UUIDs are trashed.
-
-    # --- UI ------------------------------------------------------------------
 
     def _build_ui(self):
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-
-        header = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=6)
-        header.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 5))
-        header.grid_columnconfigure(1, weight=1)
-
-        ctk.CTkLabel(
-            header, text="🚫  Ignored", font=("Segoe UI", 18, "bold"), text_color="#FFFFFF",
-        ).grid(row=0, column=0, sticky="w", padx=15, pady=10)
-
-        self.count_label = ctk.CTkLabel(
-            header, text="", font=("Segoe UI", 12), text_color="#9aa0a6",
-        )
-        self.count_label.grid(row=0, column=1, sticky="w", padx=10, pady=10)
-
-        ctk.CTkButton(
-            header, text="↻", width=40, height=28,
-            fg_color="#3a3a3d", hover_color="#5a5a5f", font=("Segoe UI", 14),
-            command=self.refresh,
-        ).grid(row=0, column=2, sticky="e", padx=(5, 15), pady=10)
-
-        self.page_bar = ctk.CTkFrame(self, fg_color="transparent")
-        self.page_bar.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 0))
-        self.prev_btn = ctk.CTkButton(
-            self.page_bar, text="◀", width=36, height=24,
-            fg_color="#3a3a3d", hover_color="#5a5a5f",
-            command=self._prev_page, state="disabled",
-        )
-        self.prev_btn.pack(side="left", padx=(0, 4))
-        self.page_label = ctk.CTkLabel(self.page_bar, text="", font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.page_label.pack(side="left", padx=4)
-        self.next_btn = ctk.CTkButton(
-            self.page_bar, text="▶", width=36, height=24,
-            fg_color="#3a3a3d", hover_color="#5a5a5f",
-            command=self._next_page, state="disabled",
-        )
-        self.next_btn.pack(side="left", padx=4)
-
-        self.list_frame = ctk.CTkScrollableFrame(self, fg_color="#1a1a1b", corner_radius=6)
-        self.list_frame.grid(row=2, column=0, sticky="nsew", padx=10, pady=(5, 10))
-        self.list_frame.grid_columnconfigure(0, weight=1)
-
-        self.help_label = ctk.CTkLabel(
-            self, text="Click 🚫 on any preload row to ignore a song. Restore here to allow re-download.",
-            text_color="#6a6a6e", font=("Segoe UI", 11), wraplength=800, justify="left",
-        )
-        self.help_label.grid(row=3, column=0, sticky="ew", padx=15, pady=(0, 10))
-
         self.grid_rowconfigure(1, weight=0)
         self.grid_rowconfigure(2, weight=1)
         self.grid_rowconfigure(3, weight=0)
 
-    # --- Data ----------------------------------------------------------------
+        # 顶部工具栏
+        header = ctk.CTkFrame(
+            self,
+            fg_color=BG_CARD,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER,
+        )
+        header.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
+        header.grid_columnconfigure(1, weight=1)
+
+        ctk.CTkLabel(
+            header,
+            text="⊘  已忽略曲目",
+            font=(FONT_FAMILY, 18, "bold"),
+            text_color=FG_PRIMARY,
+        ).grid(row=0, column=0, sticky="w", padx=18, pady=12)
+
+        self.count_label = ctk.CTkLabel(
+            header, text="", font=(FONT_FAMILY, 12), text_color=FG_SECONDARY,
+        )
+        self.count_label.grid(row=0, column=1, sticky="w", padx=8, pady=12)
+
+        ctk.CTkButton(
+            header,
+            text="↻ 刷新",
+            width=76,
+            height=32,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
+            command=self.refresh,
+        ).grid(row=0, column=2, sticky="e", padx=(5, 16), pady=12)
+
+        # 分页栏
+        self.page_bar = ctk.CTkFrame(self, fg_color="transparent")
+        self.page_bar.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 4))
+        self.prev_btn = ctk.CTkButton(
+            self.page_bar, text="◀", width=34, height=26, corner_radius=6,
+            fg_color=PILL_BG, hover_color=BG_HOVER,
+            command=self._prev_page, state="disabled",
+        )
+        self.prev_btn.pack(side="left", padx=(0, 4))
+        self.page_label = ctk.CTkLabel(
+            self.page_bar, text="", font=(FONT_FAMILY, 11), text_color=FG_SECONDARY
+        )
+        self.page_label.pack(side="left", padx=6)
+        self.next_btn = ctk.CTkButton(
+            self.page_bar, text="▶", width=34, height=26, corner_radius=6,
+            fg_color=PILL_BG, hover_color=BG_HOVER,
+            command=self._next_page, state="disabled",
+        )
+        self.next_btn.pack(side="left", padx=4)
+
+        # 列表区域
+        self.list_frame = ctk.CTkScrollableFrame(
+            self,
+            fg_color=BG_CARD,
+            corner_radius=12,
+            border_width=1,
+            border_color=BORDER,
+        )
+        self.list_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(4, 8))
+        self.list_frame.grid_columnconfigure(0, weight=1)
+
+        self.help_label = ctk.CTkLabel(
+            self,
+            text="提示：在预加载列表中点击 🚫 即可忽略歌曲，避免重复下载。点击右侧「恢复」可重新允许同步。",
+            text_color=FG_MUTED,
+            font=(FONT_FAMILY, 11),
+            wraplength=860,
+            justify="left",
+        )
+        self.help_label.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 10))
 
     def refresh(self):
         for child in list(self.list_frame.winfo_children()):
             child.destroy()
 
         if self.manifest is None:
-            self._empty("Manifest not initialized.")
+            self._empty("清单 (Manifest) 尚未初始化。")
             self._update_pager(0)
             return
 
         entries = self.manifest.trashed_entries()
         n = len(entries)
-        self.count_label.configure(text=f"{n} item{'s' if n != 1 else ''}")
+        self.count_label.configure(text=f"共 {n} 首")
 
         if not entries:
-            self._empty("Nothing ignored. The Ignore button (🚫) on a preload row sends songs here.")
+            self._empty("当前没有已忽略的曲目。\n在下载预加载列表点击 🚫 图标可将不需要的歌曲移至此处。")
             self._update_pager(0)
             return
 
@@ -112,7 +137,7 @@ class IgnoredTab(ctk.CTkFrame):
             self.page_bar.grid_remove()
             return
         self.page_bar.grid()
-        self.page_label.configure(text=f"Page {self.current_page + 1} of {max_page + 1}  ({total} total)")
+        self.page_label.configure(text=f"第 {self.current_page + 1} / {max_page + 1} 页（共 {total} 首）")
         self.prev_btn.configure(state="normal" if self.current_page > 0 else "disabled")
         self.next_btn.configure(state="normal" if self.current_page < max_page else "disabled")
 
@@ -127,27 +152,39 @@ class IgnoredTab(ctk.CTkFrame):
 
     def _empty(self, msg):
         ctk.CTkLabel(
-            self.list_frame, text=msg,
-            font=("Segoe UI", 12), text_color="#6a6a6e",
-            wraplength=600, justify="center",
-        ).grid(row=0, column=0, sticky="ew", pady=40, padx=20)
+            self.list_frame,
+            text=msg,
+            font=(FONT_FAMILY, 13),
+            text_color=FG_MUTED,
+            wraplength=600,
+            justify="center",
+        ).grid(row=0, column=0, sticky="ew", pady=48, padx=20)
 
     def _row(self, parent, entry, index):
         uuid = entry.get("uuid", "")
         title = entry.get("title") or ""
         artist = entry.get("artist") or ""
 
-        row = ctk.CTkFrame(parent, fg_color="#252526" if index % 2 == 0 else "#252526", corner_radius=6)
-        row.grid(row=index, column=0, sticky="ew", padx=4, pady=2)
+        row = ctk.CTkFrame(
+            parent,
+            fg_color=BG_CARD_ALT,
+            corner_radius=10,
+            border_width=1,
+            border_color=BORDER,
+        )
+        row.grid(row=index, column=0, sticky="ew", padx=6, pady=4)
         row.grid_columnconfigure(0, weight=1)
 
         info = ctk.CTkFrame(row, fg_color="transparent")
-        info.grid(row=0, column=0, sticky="ew", padx=10, pady=6)
+        info.grid(row=0, column=0, sticky="ew", padx=14, pady=8)
 
-        display_title = title or uuid or "(untitled)"
+        display_title = title or uuid or "（未命名）"
         ctk.CTkLabel(
-            info, text=display_title, anchor="w", font=("Segoe UI", 13, "bold"),
-            text_color="#FFFFFF",
+            info,
+            text=display_title,
+            anchor="w",
+            font=(FONT_FAMILY, 13, "bold"),
+            text_color=FG_PRIMARY,
         ).pack(anchor="w", fill="x")
 
         sub_parts = []
@@ -155,16 +192,27 @@ class IgnoredTab(ctk.CTkFrame):
             sub_parts.append(artist)
         if title and uuid:
             sub_parts.append(uuid)
-        sub_text = "  •  ".join(sub_parts) if sub_parts else "no metadata"
+        sub_text = "  •  ".join(sub_parts) if sub_parts else "无元数据"
         ctk.CTkLabel(
-            info, text=sub_text, anchor="w", font=("Consolas", 10), text_color="#9aa0a6",
-        ).pack(anchor="w", fill="x")
+            info,
+            text=sub_text,
+            anchor="w",
+            font=(MONO_FONT, 10),
+            text_color=FG_MUTED,
+        ).pack(anchor="w", fill="x", pady=(2, 0))
 
         ctk.CTkButton(
-            row, text="Restore", width=80, height=28,
-            fg_color="#43a047", hover_color="#2e7d32", font=("Segoe UI", 11),
+            row,
+            text="恢复下载",
+            width=86,
+            height=30,
+            corner_radius=8,
+            fg_color=GREEN,
+            hover_color=GREEN_HOVER,
+            text_color="#FFFFFF",
+            font=(FONT_FAMILY, 11, "bold"),
             command=lambda u=uuid: self._restore(u),
-        ).grid(row=0, column=1, sticky="e", padx=(4, 10), pady=6)
+        ).grid(row=0, column=1, sticky="e", padx=(6, 12), pady=8)
 
     def _restore(self, uuid):
         if self.manifest is None:

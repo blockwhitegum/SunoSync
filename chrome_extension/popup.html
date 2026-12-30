@@ -1,163 +1,152 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    
     body {
-      width: 300px;
-      font-family: 'Segoe UI', -apple-system, sans-serif;
-      background: #1a1a2e;
-      color: #e0e0e0;
+      width: 310px;
+      font-family: 'Microsoft YaHei UI', 'Segoe UI', -apple-system, sans-serif;
+      background: #0E0F14;
+      color: #F3F4F6;
       padding: 16px;
     }
-
     .header {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       padding-bottom: 12px;
-      border-bottom: 1px solid #2a2a4a;
+      border-bottom: 1px solid #262B3D;
     }
-
     .header img {
       width: 28px;
       height: 28px;
-      border-radius: 6px;
+      border-radius: 8px;
     }
-
     .header h1 {
       font-size: 15px;
-      font-weight: 600;
-      color: #fff;
+      font-weight: 700;
+      color: #F3F4F6;
     }
-
     .header .version {
       font-size: 11px;
-      color: #888;
+      color: #94A3B8;
       margin-left: auto;
+      background: #181B26;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #262B3D;
     }
-
     .status-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 12px;
-      background: #16213e;
-      border-radius: 8px;
+      background: #181B26;
+      border: 1px solid #262B3D;
+      border-radius: 10px;
       margin-bottom: 8px;
     }
-
     .status-row .label {
       font-size: 12px;
-      color: #aaa;
+      color: #94A3B8;
     }
-
     .status-row .value {
       display: flex;
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
     }
-
     .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       display: inline-block;
     }
-
-    .dot.green { background: #10b981; box-shadow: 0 0 6px #10b98155; }
-    .dot.red { background: #ef4444; box-shadow: 0 0 6px #ef444455; }
-    .dot.gray { background: #6b7280; }
-    .dot.yellow { background: #f59e0b; box-shadow: 0 0 6px #f59e0b55; }
-
+    .dot.green { background: #10B981; box-shadow: 0 0 8px #10B98188; }
+    .dot.red { background: #EF4444; box-shadow: 0 0 8px #EF444488; }
+    .dot.gray { background: #64748B; }
+    .dot.yellow { background: #F59E0B; box-shadow: 0 0 8px #F59E0B88; }
     .error-box {
-      background: #2d1b1b;
-      border: 1px solid #4a2020;
-      border-radius: 6px;
+      background: #3B1820;
+      border: 1px solid #EF444466;
+      border-radius: 8px;
       padding: 8px 10px;
       font-size: 11px;
-      color: #f87171;
+      color: #FCA5A5;
       margin-bottom: 8px;
       display: none;
     }
-
     .btn {
       width: 100%;
       padding: 10px;
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s;
       margin-top: 8px;
     }
-
     .btn-primary {
-      background: #7c3aed;
-      color: white;
+      background: #7C5CFF;
+      color: #FFFFFF;
     }
-
     .btn-primary:hover {
-      background: #6d28d9;
+      background: #6746F0;
     }
-
     .btn-secondary {
-      background: #2a2a4a;
-      color: #ccc;
+      background: #222638;
+      color: #E2E8F0;
+      border: 1px solid #262B3D;
     }
-
     .btn-secondary:hover {
-      background: #3a3a5a;
+      background: #2A3046;
     }
-
     .footer {
       text-align: center;
       margin-top: 12px;
-      font-size: 10px;
-      color: #555;
+      font-size: 11px;
+      color: #64748B;
     }
   </style>
 </head>
 <body>
   <div class="header">
     <img src="icons/icon48.png" alt="SunoSync">
-    <h1>SunoSync</h1>
-    <span class="version">v1.0</span>
+    <h1>SunoSync 中文版</h1>
+    <span class="version">自动同步</span>
   </div>
 
   <div class="status-row">
-    <span class="label">SunoSync App</span>
+    <span class="label">桌面客户端</span>
     <span class="value" id="app-status">
       <span class="dot gray" id="app-dot"></span>
-      <span id="app-text">Checking...</span>
+      <span id="app-text">检测中...</span>
     </span>
   </div>
 
   <div class="status-row">
-    <span class="label">Suno Login</span>
+    <span class="label">Suno 登录状态</span>
     <span class="value" id="suno-status">
       <span class="dot gray" id="suno-dot"></span>
-      <span id="suno-text">Unknown</span>
+      <span id="suno-text">未知</span>
     </span>
   </div>
 
   <div class="status-row">
-    <span class="label">Last Refresh</span>
+    <span class="label">上次同步时间</span>
     <span class="value" id="last-refresh">—</span>
   </div>
 
   <div class="error-box" id="error-box"></div>
 
-  <button class="btn btn-primary" id="refresh-btn">Refresh Token Now</button>
-  <button class="btn btn-secondary" id="check-btn">Check Connection</button>
+  <button class="btn btn-primary" id="refresh-btn">立即同步 Token</button>
+  <button class="btn btn-secondary" id="check-btn">检测连接状态</button>
 
-  <div class="footer">Token auto-refreshes every 50 seconds</div>
+  <div class="footer">登录 Suno 后每 50 秒自动刷新同步</div>
 
   <script src="popup.js"></script>
 </body>

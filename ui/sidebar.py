@@ -1,11 +1,23 @@
 import customtkinter as ctk
+from core.theme import (
+    BG_SIDEBAR, BG_HOVER, ACCENT, ACCENT_SOFT, ACCENT_TEXT,
+    FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY,
+)
 
 
 class Sidebar(ctk.CTkFrame):
-    """Left sidebar navigation — Spotify-style."""
+    """现代音乐客户端风格左侧导航栏。"""
+
     def __init__(self, parent, on_navigate, **kwargs):
-        super().__init__(parent, width=220, corner_radius=0,
-                         fg_color="#1a1a1b", **kwargs)
+        super().__init__(
+            parent,
+            width=232,
+            corner_radius=0,
+            fg_color=BG_SIDEBAR,
+            **kwargs,
+        )
+        self.grid_propagate(False)
+        self.pack_propagate(False)
 
         self.on_navigate = on_navigate
         self.buttons = {}
@@ -14,94 +26,135 @@ class Sidebar(ctk.CTkFrame):
         self._create_widgets()
 
     def _create_widgets(self):
-        # --- Header Area (Logo + Mini Settings) ---
+        # --- 品牌头部 ---
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
-        header_frame.pack(fill="x", pady=(20, 10), padx=15)
-        
-        # Logo
-        logo_label = ctk.CTkLabel(header_frame, text="SunoSync",
-                                  font=("Segoe UI", 20, "bold"),
-                                  text_color="#FFFFFF")
-        logo_label.pack(side="left")
-        
-        # Mini Settings Icon (Redundant access)
-        settings_btn = ctk.CTkButton(header_frame, text="⚙", width=24, height=24,
-                                     fg_color="transparent", hover_color="#3a3a3d",
-                                     font=("Segoe UI", 14), text_color="#9aa0a6",
-                                     command=lambda: self.handle_click("settings"))
-        settings_btn.pack(side="right")
+        header_frame.pack(fill="x", pady=(22, 16), padx=18)
 
-        # Thin separator under logo
-        ctk.CTkFrame(self, height=1, fg_color="#3a3a3d").pack(fill="x", padx=15, pady=(0, 10))
+        brand_row = ctk.CTkFrame(header_frame, fg_color="transparent")
+        brand_row.pack(fill="x")
 
-        # --- Navigation Container (Top, Expands) ---
+        # 品牌徽标圆角块
+        badge = ctk.CTkLabel(
+            brand_row,
+            text="♫",
+            width=36,
+            height=36,
+            corner_radius=10,
+            fg_color=ACCENT,
+            text_color="#FFFFFF",
+            font=(FONT_FAMILY, 17, "bold"),
+        )
+        badge.pack(side="left", padx=(0, 10))
+
+        title_col = ctk.CTkFrame(brand_row, fg_color="transparent")
+        title_col.pack(side="left", fill="x", expand=True)
+
+        ctk.CTkLabel(
+            title_col,
+            text="SunoSync",
+            font=(FONT_FAMILY, 17, "bold"),
+            text_color=FG_PRIMARY,
+            anchor="w",
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            title_col,
+            text="AI 音乐库同步助手",
+            font=(FONT_FAMILY, 10),
+            text_color=FG_MUTED,
+            anchor="w",
+        ).pack(anchor="w")
+
+        # 分割线
+        ctk.CTkFrame(self, height=1, fg_color=BORDER).pack(fill="x", padx=16, pady=(0, 14))
+
+        # --- 主导航区域 ---
         self.nav_container = ctk.CTkFrame(self, fg_color="transparent")
         self.nav_container.pack(side="top", fill="both", expand=True, anchor="n")
 
-        # --- Bottom Container (Settings, Fixed) ---
-        self.bottom_container = ctk.CTkFrame(self, fg_color="transparent")
-        self.bottom_container.pack(side="bottom", fill="x", pady=(0, 10))
+        self._add_section_label("发现与概览", self.nav_container)
+        self._add_nav_item("仪表盘", "◈", "dashboard", parent=self.nav_container)
+        self._add_nav_item("批量下载", "⬇", "downloader", parent=self.nav_container)
 
-        # Navigation Items (Top)
-        self._add_nav_item("Dashboard", "🏠", "dashboard", parent=self.nav_container)
-        self._add_nav_item("Downloader", "⬇", "downloader", parent=self.nav_container)
-        self._add_nav_item("Downloads", "📥", "downloads", parent=self.nav_container)
-        self._add_nav_item("Library", "🎵", "library", parent=self.nav_container)
-        self._add_nav_item("Ignored", "🚫", "ignored", parent=self.nav_container)
-        self._add_nav_item("Prompt Vault", "📓", "vault", parent=self.nav_container)
-        
-        # Settings (Bottom)
-        self._add_nav_item("Settings", "⚙", "settings", parent=self.bottom_container)
+        self._add_section_label("我的音乐", self.nav_container, top_pad=14)
+        self._add_nav_item("下载暂存", "📥", "downloads", parent=self.nav_container)
+        self._add_nav_item("精选曲库", "🎵", "library", parent=self.nav_container)
+        self._add_nav_item("已忽略", "⊘", "ignored", parent=self.nav_container)
+
+        self._add_section_label("创作工具", self.nav_container, top_pad=14)
+        self._add_nav_item("提示词库", "✦", "vault", parent=self.nav_container)
+
+        # --- 底部设置区域 ---
+        self.bottom_container = ctk.CTkFrame(self, fg_color="transparent")
+        self.bottom_container.pack(side="bottom", fill="x", pady=(8, 16))
+
+        ctk.CTkFrame(self.bottom_container, height=1, fg_color=BORDER).pack(
+            fill="x", padx=16, pady=(0, 10)
+        )
+        self._add_nav_item("偏好设置", "⚙", "settings", parent=self.bottom_container)
+
+    def _add_section_label(self, text, parent, top_pad=2):
+        ctk.CTkLabel(
+            parent,
+            text=text,
+            font=(FONT_FAMILY, 10, "bold"),
+            text_color=FG_MUTED,
+            anchor="w",
+        ).pack(fill="x", padx=22, pady=(top_pad, 4))
 
     def set_active(self, view_name):
-        """Update active state of buttons — white text + purple left border + background."""
+        """更新导航项选中态。"""
         for name, btn in self.buttons.items():
             if name == view_name:
-                # Active: bg-violet-500/10 (matched approx color #26333f from FilterBar)
-                btn.configure(fg_color="#26333f",
-                              text_color="#FFFFFF")
-                # Show purple indicator
+                btn.configure(
+                    fg_color=ACCENT_SOFT,
+                    text_color=FG_PRIMARY,
+                    hover_color=ACCENT_SOFT,
+                    font=(FONT_FAMILY, 13, "bold"),
+                )
                 if name in self.indicators:
-                    self.indicators[name].configure(fg_color="#5c8bc4")
+                    self.indicators[name].configure(fg_color=ACCENT)
             else:
-                btn.configure(fg_color="transparent",
-                              text_color="#9aa0a6")
-                # Hide indicator
+                btn.configure(
+                    fg_color="transparent",
+                    text_color=FG_SECONDARY,
+                    hover_color=BG_HOVER,
+                    font=(FONT_FAMILY, 13),
+                )
                 if name in self.indicators:
                     self.indicators[name].configure(fg_color="transparent")
 
-    # --- Wrapper for Navigation with Limits ---
     def handle_click(self, view_name):
-        # UNLOCKED: All features available in paid EXE
         self.on_navigate(view_name)
 
     def _add_nav_item(self, text, icon, view_name, parent=None, bottom=False):
         target = parent if parent else self
-        
-        # Container frame for indicator + button
-        # Reduced height for tighter feel (32px)
-        item_frame = ctk.CTkFrame(target, fg_color="transparent", height=32)
 
-        # Purple left border indicator
-        indicator = ctk.CTkFrame(item_frame, width=4, fg_color="transparent",
-                                 corner_radius=2)
-        indicator.pack(side="left", fill="y", padx=(0, 0), pady=4)
+        item_frame = ctk.CTkFrame(target, fg_color="transparent", height=40)
+        item_frame.pack(fill="x", pady=2, padx=10)
+
+        indicator = ctk.CTkFrame(
+            item_frame,
+            width=4,
+            height=22,
+            fg_color="transparent",
+            corner_radius=2,
+        )
+        indicator.pack(side="left", padx=(2, 6), pady=8)
         self.indicators[view_name] = indicator
 
-        # Navigation button
-        btn = ctk.CTkButton(item_frame,
-                            text=f"  {icon}  {text}",
-                            anchor="w",
-                            command=lambda: self.handle_click(view_name),
-                            fg_color="transparent",
-                            text_color="#9aa0a6",
-                            hover_color="#2a2a2b",
-                            height=28,
-                            font=("Segoe UI", 13))
-
-        btn.pack(side="left", fill="x", expand=True, padx=(3, 10))
-
-        # Just pack normally in the target container
-        item_frame.pack(fill="x", pady=0, padx=5)
+        btn = ctk.CTkButton(
+            item_frame,
+            text=f"  {icon}   {text}",
+            anchor="w",
+            command=lambda: self.handle_click(view_name),
+            fg_color="transparent",
+            text_color=FG_SECONDARY,
+            hover_color=BG_HOVER,
+            corner_radius=10,
+            height=38,
+            font=(FONT_FAMILY, 13),
+        )
+        btn.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
         self.buttons[view_name] = btn

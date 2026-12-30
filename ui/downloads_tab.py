@@ -1,7 +1,6 @@
 """
-Downloads tab — shows files currently sitting in the user's `downloads_path`,
-sourced from the LibraryManifest. Each row offers Play / Add-to-Library / Trash
-actions. The Library tab handles the curated collection separately.
+下载暂存区视图 — 显示 `downloads_path` 中待整理的新下载曲目，
+支持试听、移入精选曲库、忘记丢失项、清理重复项以及删除忽略。
 """
 
 import os
@@ -11,10 +10,12 @@ import customtkinter as ctk
 from tkinter import messagebox
 
 from core.manifest import LOCATION_DOWNLOADS, LOCATION_LIBRARY
+from core.theme import (
+    BG_CARD, BG_CARD_ALT, BG_INPUT, BG_HOVER, ACCENT, ACCENT_HOVER,
+    GREEN, GREEN_HOVER, RED, RED_HOVER, RED_SOFT, PILL_BG,
+    FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY,
+)
 
-
-# Cap rendered rows per page so a populated manifest (hundreds of entries)
-# doesn't block window paint or scroll. Library tab uses the same value.
 PAGE_SIZE = 50
 
 
@@ -29,94 +30,128 @@ class DownloadsTab(ctk.CTkFrame):
         self._search_query = ""
 
         self._build_ui()
-        # Don't refresh here — main.show_view() refreshes on first navigation,
-        # and skipping the init render keeps app startup snappy when the
-        # manifest is large.
-
-    # --- UI ------------------------------------------------------------------
 
     def _build_ui(self):
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
+        self.grid_rowconfigure(1, weight=0)
+        self.grid_rowconfigure(2, weight=1)
 
-        header = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=6)
-        header.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 5))
+        header = ctk.CTkFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        header.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
         header.grid_columnconfigure(1, weight=1)
 
         ctk.CTkLabel(
-            header, text="⬇  Downloads", font=("Segoe UI", 18, "bold"), text_color="#FFFFFF"
-        ).grid(row=0, column=0, sticky="w", padx=15, pady=10)
+            header, text="📥  下载暂存区", font=(FONT_FAMILY, 18, "bold"), text_color=FG_PRIMARY
+        ).grid(row=0, column=0, sticky="w", padx=16, pady=12)
 
         self._search_var = ctk.StringVar()
         self._search_var.trace_add("write", self._on_search)
         self._search_entry = ctk.CTkEntry(
-            header, textvariable=self._search_var, placeholder_text="Search title or artist...",
-            width=240, height=28,
+            header,
+            textvariable=self._search_var,
+            placeholder_text="搜索歌曲标题或作者...",
+            width=220,
+            height=32,
+            corner_radius=8,
+            fg_color=BG_INPUT,
+            border_color=BORDER,
+            text_color=FG_PRIMARY,
+            placeholder_text_color=FG_MUTED,
+            font=(FONT_FAMILY, 12),
         )
-        self._search_entry.grid(row=0, column=1, sticky="w", padx=(10, 10), pady=10)
+        self._search_entry.grid(row=0, column=1, sticky="w", padx=(8, 8), pady=12)
 
         self.count_label = ctk.CTkLabel(
-            header, text="", font=("Segoe UI", 12), text_color="#9aa0a6"
+            header, text="", font=(FONT_FAMILY, 12), text_color=FG_SECONDARY
         )
-        self.count_label.grid(row=0, column=1, sticky="e", padx=(0, 10), pady=10)
+        self.count_label.grid(row=0, column=1, sticky="e", padx=(0, 10), pady=12)
 
         ctk.CTkButton(
-            header, text="Add All to Library", width=140, height=28,
-            fg_color="#5c8bc4", hover_color="#3f6a9e", font=("Segoe UI", 12),
+            header,
+            text="全部移入曲库",
+            width=112,
+            height=32,
+            corner_radius=8,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color="#FFFFFF",
+            font=(FONT_FAMILY, 12, "bold"),
             command=self._add_all_to_library,
-        ).grid(row=0, column=2, sticky="e", padx=(5, 5), pady=10)
+        ).grid(row=0, column=2, sticky="e", padx=(4, 4), pady=12)
 
         ctk.CTkButton(
-            header, text="Forget Missing", width=120, height=28,
-            fg_color="#5a5a5f", hover_color="#6a6a6e", font=("Segoe UI", 12),
+            header,
+            text="清理缺失项",
+            width=92,
+            height=32,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
             command=self._forget_all_missing,
-        ).grid(row=0, column=3, sticky="e", padx=(5, 5), pady=10)
+        ).grid(row=0, column=3, sticky="e", padx=(4, 4), pady=12)
 
         ctk.CTkButton(
-            header, text="Forget Duplicates", width=130, height=28,
-            fg_color="#5a5a5f", hover_color="#6a6a6e", font=("Segoe UI", 12),
+            header,
+            text="清理重复项",
+            width=92,
+            height=32,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 12),
             command=self._forget_duplicates,
-        ).grid(row=0, column=4, sticky="e", padx=(5, 5), pady=10)
+        ).grid(row=0, column=4, sticky="e", padx=(4, 4), pady=12)
 
         ctk.CTkButton(
-            header, text="↻", width=40, height=28,
-            fg_color="#3a3a3d", hover_color="#5a5a5f", font=("Segoe UI", 14),
+            header,
+            text="↻",
+            width=36,
+            height=32,
+            corner_radius=8,
+            fg_color=PILL_BG,
+            hover_color=BG_HOVER,
+            text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 14),
             command=self.refresh,
-        ).grid(row=0, column=5, sticky="e", padx=(5, 15), pady=10)
+        ).grid(row=0, column=5, sticky="e", padx=(4, 14), pady=12)
 
-        # Pagination row (only visible when total > PAGE_SIZE)
+        # 分页栏
         self.page_bar = ctk.CTkFrame(self, fg_color="transparent")
-        self.page_bar.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 0))
+        self.page_bar.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 4))
         self.prev_btn = ctk.CTkButton(
-            self.page_bar, text="◀", width=36, height=24,
-            fg_color="#3a3a3d", hover_color="#5a5a5f",
+            self.page_bar, text="◀", width=34, height=26, corner_radius=6,
+            fg_color=PILL_BG, hover_color=BG_HOVER,
             command=self._prev_page, state="disabled",
         )
         self.prev_btn.pack(side="left", padx=(0, 4))
-        self.page_label = ctk.CTkLabel(self.page_bar, text="", font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.page_label.pack(side="left", padx=4)
+        self.page_label = ctk.CTkLabel(
+            self.page_bar, text="", font=(FONT_FAMILY, 11), text_color=FG_SECONDARY
+        )
+        self.page_label.pack(side="left", padx=6)
         self.next_btn = ctk.CTkButton(
-            self.page_bar, text="▶", width=36, height=24,
-            fg_color="#3a3a3d", hover_color="#5a5a5f",
+            self.page_bar, text="▶", width=34, height=26, corner_radius=6,
+            fg_color=PILL_BG, hover_color=BG_HOVER,
             command=self._next_page, state="disabled",
         )
         self.next_btn.pack(side="left", padx=4)
 
-        self.list_frame = ctk.CTkScrollableFrame(self, fg_color="#1a1a1b", corner_radius=6)
-        self.list_frame.grid(row=2, column=0, sticky="nsew", padx=10, pady=(5, 10))
+        self.list_frame = ctk.CTkScrollableFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.list_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(4, 12))
         self.list_frame.grid_columnconfigure(0, weight=1)
-        # Row 2 (the list) gets the expanding weight, not row 1 (page bar).
-        self.grid_rowconfigure(1, weight=0)
-        self.grid_rowconfigure(2, weight=1)
-
-    # --- Data ----------------------------------------------------------------
 
     def refresh(self):
         for child in list(self.list_frame.winfo_children()):
             child.destroy()
 
         if self.manifest is None:
-            self._show_empty("Manifest not initialized.")
+            self._show_empty("清单 (Manifest) 尚未初始化。")
             self._update_pager(0)
             return
 
@@ -132,19 +167,18 @@ class DownloadsTab(ctk.CTkFrame):
             ]
         total = len(entries)
         if self._search_query and total != total_all:
-            self.count_label.configure(text=f"{total} of {total_all} match")
+            self.count_label.configure(text=f"匹配 {total} / 共 {total_all} 首")
         else:
-            self.count_label.configure(text=f"{total} item{'s' if total != 1 else ''}")
+            self.count_label.configure(text=f"共 {total} 首")
 
         if not entries:
             if self._search_query:
-                self._show_empty(f"No matches for '{self._search_query}'.")
+                self._show_empty(f"未找到与「{self._search_query}」匹配的歌曲。")
             else:
-                self._show_empty("No new downloads. Files moved to Library or trashed appear in their respective tabs.")
+                self._show_empty("暂无新下载的待整理歌曲。\n已归档至曲库或已忽略的歌曲会在对应标签页中显示。")
             self._update_pager(0)
             return
 
-        # Sort by downloaded_at descending; render only the current page slice.
         entries.sort(key=lambda e: e.get("downloaded_at", ""), reverse=True)
         max_page = max(0, (total - 1) // PAGE_SIZE)
         self.current_page = max(0, min(self.current_page, max_page))
@@ -162,7 +196,7 @@ class DownloadsTab(ctk.CTkFrame):
             self.page_bar.grid_remove()
             return
         self.page_bar.grid()
-        self.page_label.configure(text=f"Page {self.current_page + 1} of {max_page + 1}  ({total} total)")
+        self.page_label.configure(text=f"第 {self.current_page + 1} / {max_page + 1} 页（共 {total} 首）")
         self.prev_btn.configure(state="normal" if self.current_page > 0 else "disabled")
         self.next_btn.configure(state="normal" if self.current_page < max_page else "disabled")
 
@@ -183,72 +217,70 @@ class DownloadsTab(ctk.CTkFrame):
     def _show_empty(self, msg):
         ctk.CTkLabel(
             self.list_frame, text=msg,
-            font=("Segoe UI", 12), text_color="#6a6a6e",
+            font=(FONT_FAMILY, 13), text_color=FG_MUTED,
             wraplength=600, justify="center",
-        ).grid(row=0, column=0, sticky="ew", pady=40, padx=20)
+        ).grid(row=0, column=0, sticky="ew", pady=48, padx=20)
 
     def _build_row(self, parent, entry, index):
         uuid = entry.get("uuid")
         filepath = entry.get("filepath", "")
         on_disk = bool(filepath) and os.path.exists(filepath)
 
-        row = ctk.CTkFrame(parent, fg_color="#252526" if index % 2 == 0 else "#252526", corner_radius=6)
-        row.grid(row=index, column=0, sticky="ew", padx=4, pady=2)
+        row = ctk.CTkFrame(
+            parent, fg_color=BG_CARD_ALT, corner_radius=10, border_width=1, border_color=BORDER
+        )
+        row.grid(row=index, column=0, sticky="ew", padx=6, pady=4)
         row.grid_columnconfigure(1, weight=1)
 
-        # Status dot
         ctk.CTkLabel(
             row, text="●",
-            text_color="#66bb6a" if on_disk else "#f44336",
-            font=("Segoe UI", 14),
-        ).grid(row=0, column=0, padx=(10, 4), pady=8)
+            text_color=GREEN if on_disk else RED,
+            font=(FONT_FAMILY, 12),
+        ).grid(row=0, column=0, padx=(12, 6), pady=10)
 
-        # Title + artist + path
         info = ctk.CTkFrame(row, fg_color="transparent")
-        info.grid(row=0, column=1, sticky="ew", padx=4, pady=6)
+        info.grid(row=0, column=1, sticky="ew", padx=4, pady=8)
 
-        title = entry.get("title") or os.path.basename(filepath) or uuid or "(untitled)"
-        artist = entry.get("artist") or "Unknown Artist"
-        ctk.CTkLabel(info, text=title, anchor="w", font=("Segoe UI", 13, "bold"),
-                     text_color="#FFFFFF").pack(anchor="w", fill="x")
-        sub = f"{artist}  •  {os.path.basename(filepath) if filepath else '(no file)'}"
+        title = entry.get("title") or os.path.basename(filepath) or uuid or "（未命名）"
+        artist = entry.get("artist") or "未知作者"
+        ctk.CTkLabel(
+            info, text=title, anchor="w", font=(FONT_FAMILY, 13, "bold"), text_color=FG_PRIMARY
+        ).pack(anchor="w", fill="x")
+        sub = f"{artist}  •  {os.path.basename(filepath) if filepath else '（无文件）'}"
         if not on_disk:
-            sub += "  •  ⚠ missing on disk"
-        ctk.CTkLabel(info, text=sub, anchor="w", font=("Segoe UI", 11),
-                     text_color="#9aa0a6").pack(anchor="w", fill="x")
+            sub += "  •  ⚠ 本地文件缺失"
+        ctk.CTkLabel(
+            info, text=sub, anchor="w", font=(FONT_FAMILY, 11), text_color=FG_SECONDARY
+        ).pack(anchor="w", fill="x", pady=(2, 0))
 
-        # Buttons
         btns = ctk.CTkFrame(row, fg_color="transparent")
-        btns.grid(row=0, column=2, sticky="e", padx=(4, 10), pady=6)
+        btns.grid(row=0, column=2, sticky="e", padx=(6, 12), pady=8)
 
         if on_disk and self.player_widget is not None:
             ctk.CTkButton(
-                btns, text="▶", width=32, height=28,
-                fg_color="#3a3a3d", hover_color="#5a5a5f", font=("Segoe UI", 12),
+                btns, text="▶", width=34, height=30, corner_radius=8,
+                fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY, font=(FONT_FAMILY, 12),
                 command=lambda fp=filepath, e=entry: self._play(fp, e),
-            ).pack(side="left", padx=2)
+            ).pack(side="left", padx=3)
 
         if on_disk:
             ctk.CTkButton(
-                btns, text="↑ Library", width=80, height=28,
-                fg_color="#43a047", hover_color="#2e7d32", font=("Segoe UI", 11),
+                btns, text="↑ 移入曲库", width=88, height=30, corner_radius=8,
+                fg_color=GREEN, hover_color=GREEN_HOVER, text_color="#FFFFFF", font=(FONT_FAMILY, 11, "bold"),
                 command=lambda u=uuid: self._add_to_library(u),
-            ).pack(side="left", padx=2)
+            ).pack(side="left", padx=3)
         else:
-            # File missing — offer Forget so the song can be re-downloaded.
             ctk.CTkButton(
-                btns, text="Forget", width=64, height=28,
-                fg_color="#5a5a5f", hover_color="#6a6a6e", font=("Segoe UI", 11),
+                btns, text="忘记记录", width=76, height=30, corner_radius=8,
+                fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY, font=(FONT_FAMILY, 11),
                 command=lambda u=uuid: self._forget(u),
-            ).pack(side="left", padx=2)
+            ).pack(side="left", padx=3)
 
         ctk.CTkButton(
-            btns, text="🗑", width=32, height=28,
-            fg_color="#7f1d1d", hover_color="#b71c1c", font=("Segoe UI", 12),
+            btns, text="🗑", width=34, height=30, corner_radius=8,
+            fg_color=RED_SOFT, hover_color=RED_HOVER, text_color="#FFFFFF", font=(FONT_FAMILY, 12),
             command=lambda u=uuid, fp=filepath: self._trash(u, fp),
-        ).pack(side="left", padx=2)
-
-    # --- Actions -------------------------------------------------------------
+        ).pack(side="left", padx=3)
 
     def _play(self, filepath, entry):
         if self.player_widget is None or not os.path.exists(filepath):
@@ -263,7 +295,7 @@ class DownloadsTab(ctk.CTkFrame):
             self.player_widget.playlist = [song_data]
             self.player_widget.play_song_at_index(0)
         except Exception as e:
-            messagebox.showerror("Playback Error", str(e))
+            messagebox.showerror("播放错误", str(e))
 
     def _library_dir(self):
         return (
@@ -275,28 +307,24 @@ class DownloadsTab(ctk.CTkFrame):
     def _add_to_library(self, uuid):
         entry = self.manifest.get(uuid)
         if entry is None:
-            messagebox.showerror("Move Error", f"Manifest entry not found for UUID {uuid}.")
+            messagebox.showerror("移动失败", f"未在清单中找到 UUID {uuid}。")
             return
         src = entry.get("filepath", "")
         if not src or not os.path.exists(src):
-            messagebox.showerror("Move Error", f"Source file missing:\n{src}")
+            messagebox.showerror("移动失败", f"源文件不存在：\n{src}")
             return
 
         library_dir = self._library_dir()
         if not library_dir:
-            messagebox.showerror(
-                "Library not set",
-                "Set a Library folder in Settings before moving files.",
-            )
+            messagebox.showerror("未设置曲库目录", "请先在「偏好设置」中指定精选曲库文件夹。")
             return
         try:
             os.makedirs(library_dir, exist_ok=True)
         except OSError as e:
-            messagebox.showerror("Move Error", f"Could not create library folder:\n{e}")
+            messagebox.showerror("移动失败", f"无法创建曲库目录：\n{e}")
             return
 
         dst = os.path.join(library_dir, os.path.basename(src))
-        # If a file already exists with the same name, append a counter
         if os.path.exists(dst) and os.path.normcase(dst) != os.path.normcase(src):
             base, ext = os.path.splitext(dst)
             i = 2
@@ -307,7 +335,7 @@ class DownloadsTab(ctk.CTkFrame):
         try:
             shutil.move(src, dst)
         except OSError as e:
-            messagebox.showerror("Move Error", f"Could not move file:\n{e}")
+            messagebox.showerror("移动失败", f"无法移动文件：\n{e}")
             return
 
         self.manifest.move(uuid, dst, LOCATION_LIBRARY)
@@ -317,80 +345,61 @@ class DownloadsTab(ctk.CTkFrame):
         entries = self.manifest.by_location(LOCATION_DOWNLOADS)
         movable = [e for e in entries if e.get("filepath") and os.path.exists(e["filepath"])]
         if not movable:
-            messagebox.showinfo("Nothing to move", "No on-disk downloads to add to Library.")
+            messagebox.showinfo("提示", "当前没有可移入曲库的本地下载文件。")
             return
         if not messagebox.askyesno(
-            "Add all to Library",
-            f"Move {len(movable)} file{'s' if len(movable) != 1 else ''} from Downloads into your Library folder?",
+            "全部移入曲库",
+            f"确定将下载暂存区中的 {len(movable)} 首歌曲全部移入精选曲库文件夹吗？",
         ):
             return
         for entry in movable:
             self._add_to_library(entry["uuid"])
-        # _add_to_library already refreshes — but call once more as a safety net
         self.refresh()
 
     def _forget(self, uuid):
-        """Drop the manifest entry without trashing — the song becomes
-        re-downloadable on the next sync. Distinct from Trash, which is a
-        permanent block."""
         if self.manifest is None or not uuid:
             return
         self.manifest.forget(uuid)
         self.refresh()
 
     def _forget_all_missing(self):
-        """Bulk-prune every download-location entry whose file is gone."""
         if self.manifest is None:
             return
-        # Count first so we can show a meaningful confirm dialog without
-        # touching state.
         candidates = [
             e for e in self.manifest.by_location(LOCATION_DOWNLOADS)
             if not (e.get("filepath") and os.path.exists(e["filepath"]))
         ]
         if not candidates:
-            messagebox.showinfo("Forget Missing", "No missing entries to forget.")
+            messagebox.showinfo("清理缺失项", "没有发现本地文件缺失的记录。")
             return
         if not messagebox.askyesno(
-            "Forget Missing",
-            f"Forget {len(candidates)} entries whose files no longer exist?\n\n"
-            "These songs will become re-downloadable on the next sync. "
-            "Use Trash instead if you want to permanently block them.",
+            "清理缺失项",
+            f"确定移除 {len(candidates)} 条本地文件已不存在的记录吗？\n\n"
+            "移除后这些歌曲将在下次同步时允许重新下载。若想永久屏蔽请使用删除图标。",
         ):
             return
         removed = self.manifest.prune_missing_at(LOCATION_DOWNLOADS)
         self.refresh()
-        messagebox.showinfo(
-            "Forget Missing",
-            f"Forgot {len(removed)} entries. They can now be re-downloaded.",
-        )
+        messagebox.showinfo("清理完成", f"已清理 {len(removed)} 条缺失记录，下次同步可重新下载。")
 
     def _forget_duplicates(self):
-        """Drop every manifest entry that shares a filepath with another entry,
-        and optionally delete the file on disk so the songs re-download cleanly.
-        Both entries are dropped (not 'keep one') because we can't tell which
-        UUID's audio actually landed on disk after the race."""
         if self.manifest is None:
             return
         dupes = self.manifest.find_duplicate_filepaths(LOCATION_DOWNLOADS)
         if not dupes:
-            messagebox.showinfo("Forget Duplicates", "No duplicate filepaths found.")
+            messagebox.showinfo("清理重复项", "未发现重复的文件路径。")
             return
 
         all_uuids = [u for uuids in dupes.values() for u in uuids]
         existing_files = [fp for fp in dupes.keys() if os.path.exists(fp)]
 
         msg = (
-            f"Found {len(dupes)} filepath{'s' if len(dupes) != 1 else ''} shared by "
-            f"{len(all_uuids)} manifest entries (race condition during download).\n\n"
-            f"Drop all {len(all_uuids)} entries so the songs become re-downloadable?"
+            f"发现 {len(dupes)} 个文件路径被 {len(all_uuids)} 条记录重复占用。\n\n"
+            f"是否清除全部 {len(all_uuids)} 条记录以便下次干净地重新下载？"
         )
         if existing_files:
-            msg += (
-                f"\n\n{len(existing_files)} file{'s' if len(existing_files) != 1 else ''} on disk "
-                "will also be deleted (we can't tell which song's audio actually landed)."
-            )
-        if not messagebox.askyesno("Forget Duplicates", msg):
+            msg += f"\n\n同时会删除磁盘上对应的 {len(existing_files)} 个冲突文件。"
+        if not messagebox.askyesno("清理重复项", msg):
             return
 
         deleted_files = 0
@@ -402,23 +411,18 @@ class DownloadsTab(ctk.CTkFrame):
                 print(f"Could not delete duplicate file {fp}: {e}")
         removed = self.manifest.forget_uuids(all_uuids)
         self.refresh()
-        messagebox.showinfo(
-            "Forget Duplicates",
-            f"Dropped {removed} manifest entries and deleted {deleted_files} files. "
-            "These songs can now be re-downloaded.",
-        )
+        messagebox.showinfo("清理完成", f"已移除 {removed} 条重复记录并删除 {deleted_files} 个冲突文件。")
 
     def _trash(self, uuid, filepath):
         if not messagebox.askyesno(
-            "Trash",
-            "Permanently dismiss this song? It will not be re-downloaded.\n"
-            "(The file will be deleted from disk if present.)",
+            "确认删除并忽略",
+            "确定永久忽略此歌曲并删除本地文件吗？\n（之后同步时不会再重复下载，可在「已忽略」页面恢复）",
         ):
             return
         if filepath and os.path.exists(filepath):
             try:
                 os.remove(filepath)
             except OSError as e:
-                messagebox.showwarning("Delete failed", f"Could not delete file:\n{e}")
+                messagebox.showwarning("删除失败", f"无法删除本地文件：\n{e}")
         self.manifest.trash(uuid)
         self.refresh()

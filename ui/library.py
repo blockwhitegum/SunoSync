@@ -10,6 +10,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 from ui.widgets import LibraryRow
 from core.utils import read_song_metadata, open_file
+from core.theme import (
+    BG_CARD, BG_INPUT, BG_HOVER, ACCENT, ACCENT_HOVER, PILL_BG,
+    GREEN, RED, YELLOW, FG_PRIMARY, FG_SECONDARY, FG_MUTED, BORDER, FONT_FAMILY,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,121 +57,141 @@ class LibraryTab(ctk.CTkFrame):
         self.after(500, self.refresh_library)
 
     def _setup_ui(self):
-        # Toolbar
-        self.toolbar = ctk.CTkFrame(self, height=50, fg_color="transparent")
-        self.toolbar.pack(fill="x", padx=10, pady=(10, 5))
+        # 顶部工具栏卡片
+        self.toolbar = ctk.CTkFrame(
+            self, height=56, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.toolbar.pack(fill="x", padx=12, pady=(12, 8))
 
-        # Search
+        # 搜索框
         self.search_var = ctk.StringVar()
         self.search_var.trace_add("write", self.on_search)
-        self.search_entry = ctk.CTkEntry(self.toolbar, textvariable=self.search_var,
-                                         placeholder_text="Search Title, Artist, Genre...",
-                                         width=250, font=("Segoe UI", 12),
-                                         fg_color="#2d2d30", border_color="#3a3a3d",
-                                         text_color="#FFFFFF",
-                                         placeholder_text_color="#9aa0a6")
-        self.search_entry.pack(side="left", padx=(0, 10))
+        self.search_entry = ctk.CTkEntry(
+            self.toolbar,
+            textvariable=self.search_var,
+            placeholder_text="搜索曲名、作者、风格...",
+            width=230,
+            height=34,
+            corner_radius=8,
+            font=(FONT_FAMILY, 12),
+            fg_color=BG_INPUT,
+            border_color=BORDER,
+            text_color=FG_PRIMARY,
+            placeholder_text_color=FG_MUTED,
+        )
+        self.search_entry.pack(side="left", padx=(14, 10), pady=10)
 
-        # Pill / Chip Filter Buttons
+        # 筛选胶囊按钮
         self.filter_btns = {}
-        filters = [("👍 Liked", "keep", "#66bb6a"), ("⭐ Starred", "star", "#ffa726"), ("🗑️ Trash", "trash", "#f44336")]
+        filters = [("👍 喜欢", "keep", GREEN), ("⭐ 收藏", "star", YELLOW), ("🗑 回收站", "trash", RED)]
 
         for label, tag, color in filters:
-            btn = ctk.CTkButton(self.toolbar, text=label, width=80, height=28,
-                                corner_radius=14,
-                                fg_color="#3a3a3d", border_width=0,
-                                text_color="#9aa0a6", hover_color="#3a3a3d",
-                                font=("Segoe UI", 11),
-                                command=lambda t=tag, c=color: self.toggle_filter(t, c))
-            btn.pack(side="left", padx=3)
+            btn = ctk.CTkButton(
+                self.toolbar,
+                text=label,
+                width=74,
+                height=30,
+                corner_radius=15,
+                fg_color=PILL_BG,
+                border_width=0,
+                text_color=FG_SECONDARY,
+                hover_color=BG_HOVER,
+                font=(FONT_FAMILY, 11, "bold"),
+                command=lambda t=tag, c=color: self.toggle_filter(t, c),
+            )
+            btn.pack(side="left", padx=3, pady=10)
             self.filter_btns[tag] = (btn, color)
 
-        # Refresh
-        self.refresh_btn = ctk.CTkButton(self.toolbar, text="🔄", width=36, height=28,
-                                         corner_radius=14, fg_color="#3a3a3d",
-                                         hover_color="#3a3a3d",
-                                         command=self.refresh_library)
-        self.refresh_btn.pack(side="right", padx=5)
+        # 刷新
+        self.refresh_btn = ctk.CTkButton(
+            self.toolbar, text="↻", width=36, height=30,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 14), command=self.refresh_library,
+        )
+        self.refresh_btn.pack(side="right", padx=(4, 12), pady=10)
 
-        # Change Folder
-        ctk.CTkButton(self.toolbar, text="📂", width=36, height=28,
-                      corner_radius=14, fg_color="#3a3a3d",
-                      hover_color="#3a3a3d",
-                      command=self.change_download_folder).pack(side="right", padx=5)
+        # 更改目录
+        ctk.CTkButton(
+            self.toolbar, text="📂", width=36, height=30,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY,
+            command=self.change_download_folder,
+        ).pack(side="right", padx=4, pady=10)
 
-        # Forget Missing — drops manifest entries whose files are gone, so
-        # those songs become re-downloadable. Distinct from Trash (permanent
-        # block).
-        ctk.CTkButton(self.toolbar, text="Forget Missing", width=120, height=28,
-                      corner_radius=14, fg_color="#5a5a5f",
-                      hover_color="#6a6a6e", text_color="#FFFFFF",
-                      font=("Segoe UI", 11),
-                      command=self.forget_missing).pack(side="right", padx=5)
+        ctk.CTkButton(
+            self.toolbar, text="清理缺失", width=82, height=30,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 11), command=self.forget_missing,
+        ).pack(side="right", padx=4, pady=10)
 
-        # Rebuild — scans library_path for SUNO_UUID-tagged files and adds
-        # them to the manifest (or updates filepath if the file moved into a
-        # subfolder). Use after manual file moves or after deleting the
-        # manifest.
-        ctk.CTkButton(self.toolbar, text="Rebuild from Disk", width=130, height=28,
-                      corner_radius=14, fg_color="#5a5a5f",
-                      hover_color="#6a6a6e", text_color="#FFFFFF",
-                      font=("Segoe UI", 11),
-                      command=self.rebuild_from_disk).pack(side="right", padx=5)
+        ctk.CTkButton(
+            self.toolbar, text="重建索引", width=82, height=30,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER, text_color=FG_PRIMARY,
+            font=(FONT_FAMILY, 11), command=self.rebuild_from_disk,
+        ).pack(side="right", padx=4, pady=10)
 
-        # Pagination Controls
+        # 分页控制
         self.page_frame = ctk.CTkFrame(self.toolbar, fg_color="transparent")
-        self.page_frame.pack(side="right", padx=10)
+        self.page_frame.pack(side="right", padx=8)
 
-        self.prev_btn = ctk.CTkButton(self.page_frame, text="<", width=28, height=28,
-                                      corner_radius=14, fg_color="#3a3a3d",
-                                      command=self.prev_page, state="disabled")
+        self.prev_btn = ctk.CTkButton(
+            self.page_frame, text="◀", width=28, height=28,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER,
+            command=self.prev_page, state="disabled",
+        )
         self.prev_btn.pack(side="left", padx=2)
 
-        self.page_label = ctk.CTkLabel(self.page_frame, text="0 / 0", width=50,
-                                       font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.page_label.pack(side="left", padx=5)
+        self.page_label = ctk.CTkLabel(
+            self.page_frame, text="0 / 0", width=48,
+            font=(FONT_FAMILY, 11), text_color=FG_SECONDARY,
+        )
+        self.page_label.pack(side="left", padx=4)
 
-        self.next_btn = ctk.CTkButton(self.page_frame, text=">", width=28, height=28,
-                                      corner_radius=14, fg_color="#3a3a3d",
-                                      command=self.next_page, state="disabled")
+        self.next_btn = ctk.CTkButton(
+            self.page_frame, text="▶", width=28, height=28,
+            corner_radius=8, fg_color=PILL_BG, hover_color=BG_HOVER,
+            command=self.next_page, state="disabled",
+        )
         self.next_btn.pack(side="left", padx=2)
 
-        # Stat Label
-        self.count_label = ctk.CTkLabel(self.toolbar, text="0 songs", width=80,
-                                        font=("Segoe UI", 11), text_color="#9aa0a6")
-        self.count_label.pack(side="right", padx=5)
+        self.count_label = ctk.CTkLabel(
+            self.toolbar, text="0 首", width=64,
+            font=(FONT_FAMILY, 11), text_color=FG_SECONDARY,
+        )
+        self.count_label.pack(side="right", padx=4)
 
-        # --- Data Grid Header (no visible borders, subtle bottom line) ---
-        self.header_frame = ctk.CTkFrame(self, height=30, fg_color="transparent", corner_radius=0)
-        self.header_frame.pack(fill="x", padx=10, pady=(5, 0))
+        # 列表表头
+        self.header_frame = ctk.CTkFrame(self, height=34, fg_color="transparent", corner_radius=0)
+        self.header_frame.pack(fill="x", padx=16, pady=(4, 0))
 
-        # Configure Header Layout (Matches LibraryRow exactly)
-        self.header_frame.grid_columnconfigure(0, weight=3, minsize=200)  # Title
-        self.header_frame.grid_columnconfigure(1, weight=2, minsize=150)  # Artist
-        self.header_frame.grid_columnconfigure(2, weight=2, minsize=150)  # Genre
-        self.header_frame.grid_columnconfigure(3, weight=1, minsize=80)   # BPM
-        self.header_frame.grid_columnconfigure(4, weight=1, minsize=80)   # Duration
+        self.header_frame.grid_columnconfigure(0, weight=3, minsize=200)
+        self.header_frame.grid_columnconfigure(1, weight=2, minsize=150)
+        self.header_frame.grid_columnconfigure(2, weight=2, minsize=150)
+        self.header_frame.grid_columnconfigure(3, weight=1, minsize=80)
+        self.header_frame.grid_columnconfigure(4, weight=1, minsize=80)
 
-        headers = ["Title", "Artist", "Genre", "BPM", "Duration"]
+        headers = ["歌曲标题", "作者", "风格", "BPM", "时长"]
         for idx, text in enumerate(headers):
-            lbl = ctk.CTkLabel(self.header_frame, text=text,
-                               font=("Segoe UI", 11, "bold"), text_color="#9aa0a6")
+            lbl = ctk.CTkLabel(
+                self.header_frame, text=text,
+                font=(FONT_FAMILY, 11, "bold"), text_color=FG_MUTED,
+            )
             anchor = "w" if idx < 3 else "center" if idx == 3 else "e"
-            padx = (10, 5) if idx == 0 else (5, 10) if idx == 4 else 5
+            padx = (10, 5) if idx == 0 else (5, 12) if idx == 4 else 5
             lbl.configure(anchor=anchor)
-            lbl.grid(row=0, column=idx, sticky="ew", padx=padx, pady=5)
+            lbl.grid(row=0, column=idx, sticky="ew", padx=padx, pady=6)
 
-        # Subtle separator line under header
-        ctk.CTkFrame(self, height=1, fg_color="#3a3a3d").pack(fill="x", padx=10)
+        ctk.CTkFrame(self, height=1, fg_color=BORDER).pack(fill="x", padx=14)
 
-        # Song List Area
-        self.scroll_frame = ctk.CTkScrollableFrame(self, fg_color="#252526")
-        self.scroll_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        self.scroll_frame = ctk.CTkScrollableFrame(
+            self, fg_color=BG_CARD, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        self.scroll_frame.pack(fill="both", expand=True, padx=12, pady=(6, 12))
 
-        # Empty State
-        self.empty_state = ctk.CTkLabel(self.scroll_frame,
-                                        text="No songs found.\nCheck your folder or download some!",
-                                        font=("Segoe UI", 14), text_color="#9aa0a6")
+        self.empty_state = ctk.CTkLabel(
+            self.scroll_frame,
+            text="暂无本地歌曲\n请检查曲库文件夹路径，或前往「批量下载」同步你的作品",
+            font=(FONT_FAMILY, 13), text_color=FG_MUTED,
+        )
 
     def _load_tags(self):
         if self.tags_file and os.path.exists(self.tags_file):
@@ -230,7 +254,7 @@ class LibraryTab(ctk.CTkFrame):
             logger.debug("Starting scan of: %s", self.library_path)
             self.is_scanning = True
             self.refresh_btn.configure(state="disabled")
-            self.count_label.configure(text="Scanning...")
+            self.count_label.configure(text="扫描中...")
             
             self._process_scan_queue()
             threading.Thread(target=self._scan_thread, daemon=True).start()
@@ -296,7 +320,7 @@ class LibraryTab(ctk.CTkFrame):
 
                 if msg_type == "batch":
                     self.all_songs.extend(data)
-                    self.count_label.configure(text=f"Found {len(self.all_songs)}...")
+                    self.count_label.configure(text=f"已扫描 {len(self.all_songs)}...")
                     
                 elif msg_type == "done":
                     self.is_scanning = False
@@ -344,7 +368,7 @@ class LibraryTab(ctk.CTkFrame):
         # Empty state
         if total == 0:
             if hasattr(self, 'empty_state'): self.empty_state.pack(pady=40)
-            self.count_label.configure(text="0 songs")
+            self.count_label.configure(text="0 首")
             self.page_label.configure(text="0 / 0")
             self.prev_btn.configure(state="disabled")
             self.next_btn.configure(state="disabled")
@@ -359,8 +383,8 @@ class LibraryTab(ctk.CTkFrame):
             self._add_row(self.scroll_frame, song, start + i)
             
         # Update controls
-        self.count_label.configure(text=f"{total} songs")
-        self.page_label.configure(text=f"{self.current_page} / {max_page}")
+        self.count_label.configure(text=f"{total} 首")
+        self.page_label.configure(text=f"{self.current_page + 1} / {max_page + 1}")
         self.prev_btn.configure(state="normal" if self.current_page > 0 else "disabled")
         self.next_btn.configure(state="normal" if self.current_page < max_page else "disabled")
     
@@ -417,19 +441,18 @@ class LibraryTab(ctk.CTkFrame):
              menu = tk.Menu(self, tearoff=0)
              
              if count > 1 and in_selection:
-                 menu.add_command(label=f"📋 Copy {count} files (Ctrl+C)", command=self.copy_selection)
+                 menu.add_command(label=f"📋 复制已选的 {count} 个文件 (Ctrl+C)", command=self.copy_selection)
                  menu.add_separator()
-                 # Future: Batch Delete
              else:
-                 menu.add_command(label="▶ Play", command=lambda: self.play_song_data(data))
+                 menu.add_command(label="▶ 播放", command=lambda: self.play_song_data(data))
                  menu.add_separator()
-                 menu.add_command(label="📋 Copy File (Ctrl+C)", command=self.copy_selection)
+                 menu.add_command(label="📋 复制文件 (Ctrl+C)", command=self.copy_selection)
                  
-             menu.add_command(label="📂 Show in Explorer", command=lambda: self.show_in_explorer(data.get("filepath")))
-             menu.add_command(label="✏️ Edit Tags", command=lambda: self.edit_metadata(data))
-             menu.add_command(label="📓 Save Prompt to Vault", command=lambda: self.save_prompt_to_vault(data))
+             menu.add_command(label="📂 在资源管理器中定位", command=lambda: self.show_in_explorer(data.get("filepath")))
+             menu.add_command(label="✏️ 编辑歌曲标签", command=lambda: self.edit_metadata(data))
+             menu.add_command(label="✦ 保存提示词到灵感库", command=lambda: self.save_prompt_to_vault(data))
              menu.add_separator()
-             menu.add_command(label="🗑️ Delete", command=lambda: self.delete_song(data))
+             menu.add_command(label="🗑 删除本地文件", command=lambda: self.delete_song(data))
              
              menu.tk_popup(event.x_root, event.y_root)
         except Exception as e:
@@ -580,9 +603,9 @@ class LibraryTab(ctk.CTkFrame):
         
         btn, active_color = self.filter_btns[tag]
         if self.active_filters[tag]:
-            btn.configure(fg_color=active_color, text_color="white")
+            btn.configure(fg_color=active_color, text_color="#FFFFFF")
         else:
-            btn.configure(fg_color="transparent", text_color="gray")
+            btn.configure(fg_color=PILL_BG, text_color=FG_SECONDARY)
             
         self.on_search()
 
